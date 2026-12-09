@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Find Biscuit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Fredoka+One&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--ink:#1d1b2f;--cream:#f4e8c1;--gold:#ffcd75;--red:#b13e53;--blue:#3b5dc9;--green:#38b764;--sky:#41a6f6;--plum:#5d275d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
+  font-family:'Fredoka One','Fredoka',system-ui,sans-serif;font-weight:400;letter-spacing:.5px;touch-action:manipulation;user-select:none}
+button{font-family:inherit;font-weight:400;cursor:pointer;letter-spacing:1px}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+.fill{flex:1;min-height:0}.grow{flex:1}
+
+/* retro backdrop */
+#home,#screenJoin{align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;
+  background:
+   linear-gradient(45deg,#26244a 25%,transparent 25%,transparent 75%,#26244a 75%) 0 0/40px 40px,
+   linear-gradient(45deg,#26244a 25%,transparent 25%,transparent 75%,#26244a 75%) 20px 20px/40px 40px,#1d1b2f}
+h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 #000;text-transform:uppercase}
+.sub{font-size:clamp(16px,3vw,22px);color:var(--cream);margin:0 0 6px}
+.big{font-size:clamp(18px,3.6vw,28px);padding:16px 24px;border:4px solid #000;border-radius:8px;color:#fff;
+  box-shadow:0 8px 0 #000;min-width:min(430px,90vw);text-transform:uppercase}
+.big:active{transform:translateY(6px);box-shadow:0 2px 0 #000}
+.big.a{background:var(--blue)}.big.b{background:var(--red)}.big.c{background:#5a5a7a;font-size:16px;padding:10px 18px}
+.note{font-size:14px;opacity:.7;max-width:520px}
+#codeIn{font-family:inherit;font-size:56px;width:min(300px,80vw);text-align:center;letter-spacing:10px;padding:8px;
+  border-radius:8px;border:4px solid var(--gold);background:#000;color:var(--gold)}
+#joinMsg{min-height:28px;color:#ff8fa3;font-size:20px}
+
+.sheet{display:flex;gap:22px;align-items:flex-end;justify-content:center}
+.sheet div{text-align:center;font-size:14px;color:var(--gold);text-transform:uppercase}
+.sheet canvas{display:block;width:80px;height:110px;image-rendering:pixelated;margin:0 auto 4px}
+/* app frame */
+.app{display:flex;flex-direction:column;height:100%;min-height:0}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--plum);border-bottom:4px solid #000;flex-wrap:wrap}
+.chip{background:#000;border:2px solid #ffffff30;border-radius:4px;padding:4px 10px;font-size:15px;white-space:nowrap;text-transform:uppercase}
+.chip b{font-weight:400;color:var(--gold)}
+.chip.code b{font-size:22px;letter-spacing:3px}
+.chip.st.ok{background:var(--green);color:#000;border-color:#000}
+.chip.st.ok .jp{color:#073b1f}
+.stage{position:relative;flex:1;min-height:0;background:#0b0a16;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;image-rendering:pixelated}
+.crt{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
+.goal{background:var(--gold);color:#3b2314;text-align:center;padding:6px;font-size:clamp(16px,2.8vw,24px);border-bottom:4px solid #000}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;justify-content:center;padding:8px;background:var(--plum);border-top:4px solid #000}
+.btn.small{background:var(--blue);color:#fff;border:3px solid #000;border-radius:6px;padding:8px 14px;font-size:15px;box-shadow:0 4px 0 #000;text-transform:uppercase}
+.btn.small:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+
+/* Japanese lines sit on top of the English */
+.jp{display:block;font-family:'DotGothic16','Fredoka One',sans-serif;font-size:.84em;letter-spacing:1px;line-height:1.25;color:var(--gold);text-transform:none}
+.en{display:block;line-height:1.15}
+.chip.code{display:flex;align-items:center;gap:8px}
+.goal .jp{color:#5d275d;font-size:1.02em}
+.btn.small .jp{color:#fff}
+.tip{font-size:13px;text-align:center;text-transform:none;max-width:260px}
+.pill{background:#000;border:2px solid #ffffff30;border-radius:4px;padding:3px 9px;font-size:12px;text-align:center;text-transform:uppercase}
+/* explorer controls */
+.ctrl{display:flex;gap:10px;padding:10px;background:var(--plum);border-top:4px solid #000}
+.cbtn{flex:1;border:4px solid #000;border-radius:8px;color:#fff;font-size:clamp(17px,4.2vw,32px);padding:8px 4px;text-transform:uppercase;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 8px 0 #000;min-height:92px;justify-content:center}
+.cbtn i{font-style:normal;font-size:clamp(28px,6vw,46px);line-height:1}
+.cbtn:active{transform:translateY(6px);box-shadow:0 2px 0 #000}
+.cbtn.L{background:var(--blue)}.cbtn.G{background:var(--green);color:#000}.cbtn.R{background:var(--red)}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000;color:var(--gold);padding:6px 16px;border:3px solid var(--gold);
+  font-size:20px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap;z-index:2}
+.toast.on{opacity:1}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:clamp(20px,4vw,32px);color:var(--gold);
+  text-shadow:3px 3px 0 #000;pointer-events:none;text-transform:uppercase;z-index:2}
+.overlay{position:absolute;inset:0;background:rgba(11,10,22,.9);display:flex;align-items:center;justify-content:center;padding:16px;z-index:3}
+.card{background:var(--ink);border:6px solid var(--gold);box-shadow:8px 8px 0 #000;padding:22px 26px;text-align:center;max-width:460px}
+.card h2{margin:0 0 8px;font-size:clamp(24px,5vw,36px);color:var(--gold);text-transform:uppercase}
+.card p{margin:0 0 16px;font-size:clamp(15px,3vw,20px);color:var(--cream)}
+.card button{background:var(--green);color:#000;border:4px solid #000;border-radius:8px;padding:12px 28px;font-size:24px;box-shadow:0 6px 0 #000;text-transform:uppercase}
+.card button:active{transform:translateY(4px);box-shadow:0 2px 0 #000}
+
+/* demo */
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;height:100%}
+.demo>div{border:4px solid var(--gold);overflow:hidden;min-height:0;background:#000}
+@media(max-width:900px){.demo{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+.backbtn{position:fixed;right:10px;bottom:10px;z-index:9}
+</style>
+</head>
+<body>
+
+<div id="home" class="screen">
+  <h1>🐶 Find Biscuit!</h1>
+  <p class="sub">Listen. Give directions. Find the puppy!</p>
+  <div class="sheet" id="sheet"></div>
+  <button class="big b" id="btnMap">🗺️ I am the MAP (Player B)</button>
+  <button class="big a" id="btnExp">👀 I am the EXPLORER (Player A)</button>
+  <button class="big c" id="btnSound">🔊 Test sounds</button>
+  <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
+  <p class="note">Each group: one device opens the MAP and shows a 4-digit code. The other device opens EXPLORER and types that code.</p>
+</div>
+
+<div id="screenJoin" class="screen hidden">
+  <h1 style="font-size:clamp(30px,7vw,56px)">Type the code</h1>
+  <p class="sub">Look at the MAP screen for the 4 numbers</p>
+  <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="----" autocomplete="off">
+  <button class="big a" id="btnGo">JOIN!</button>
+  <div id="joinMsg"></div>
+  <button class="big c" id="joinBack">← Back</button>
+</div>
+
+<div id="screenMap" class="screen hidden"><div id="mapRoot" class="fill"></div></div>
+<div id="screenExp" class="screen hidden"><div id="expRoot" class="fill"></div></div>
+<div id="screenDemo" class="screen hidden">
+  <div class="demo"><div id="demoMap"></div><div id="demoExp"></div></div>
+  <button class="btn small backbtn" onclick="location.reload()">← Home</button>
+</div>
+
+<script>
+/* =====================================================================
+   OPTIONAL: your own pictures (e.g. students' drawings!)
+   Put the image files next to this HTML file and write their names here.
+   Leave '' to use the built-in pixel characters.
+   ===================================================================== */
+const PLAYER_IMGS={front:'',side:'',back:''};   // e.g. {front:'kid-front.png',side:'kid-side.png',back:'kid-back.png'} (fill all three)
+const PET_IMG='';      // e.g. 'my-puppy.png'
+const ENTRANCE_AFTER_ROUNDS=3;   // Biscuit may hide at the Entrance once this many rounds are done
+
+/*DATA-START*/
+/* =====================================================================
+   SCHOOL MAP. Built from corridors + rooms. Edit freely.
+   x goes right, y goes down. Each room: rectangle x0..x1, y0..y1,
+   door = the single floor cell joining it to a corridor,
+   gx,gy = where the puppy hides, ly = row for the name plate,
+   ic = cell for the little icon.
+   ===================================================================== */
+const COLS=31,ROWS=20;
+const ROOMS=[
+ {name:'Cooking Room',ja:'調理室',       emoji:'🍳',color:'#ef7d57',x0:3, y0:1, x1:5, y1:2, door:[4,3],  gx:4, gy:1, ly:2, ic:[3,1]},
+ {name:'Lunch Room',ja:'ランチルーム',         emoji:'🍱',color:'#ffcd75',x0:11,y0:1, x1:13,y1:2, door:[12,3], gx:12,gy:1, ly:2, ic:[11,1]},
+ {name:"Principal's Office",ja:'校長室', emoji:'🎓',color:'#b13e53',x0:19,y0:1, x1:21,y1:2, door:[20,3], gx:20,gy:1, ly:2, ic:[19,1]},
+ {name:"Teachers' Office",ja:'職員室',   emoji:'🍎',color:'#a7a96b',x0:4, y0:6, x1:6, y1:7, door:[3,6],  gx:6, gy:6, ly:7, ic:[4,6]},
+ {name:"Nurse's Office",ja:'保健室',     emoji:'🩺',color:'#f4a6c0',x0:4, y0:9, x1:6, y1:10,door:[3,9],  gx:6, gy:9, ly:10,ic:[4,9]},
+ {name:'Library',ja:'図書室',            emoji:'📖',color:'#3b5dc9',x0:23,y0:6, x1:25,y1:7, door:[22,6], gx:25,gy:6, ly:7, ic:[23,6]},
+ {name:'Playground',ja:'グラウンド',         emoji:'⚽',color:'#e8c170',x0:27,y0:2, x1:29,y1:5, door:null,   gx:29,gy:4, ly:2, ic:[28,5]},
+ {name:'Classroom',ja:'教室',          emoji:'✏️',color:'#38b764',x0:10,y0:12,x1:12,y1:13,door:[11,11],gx:11,gy:13,ly:12,ic:[10,13]},
+ {name:'Restroom',ja:'トイレ',           emoji:'🚻',color:'#41a6f6',x0:14,y0:12,x1:16,y1:13,door:[15,11],gx:15,gy:13,ly:12,ic:[14,13]},
+ {name:'Computer Room',ja:'コンピューター室',      emoji:'💻',color:'#73eff7',x0:18,y0:12,x1:20,y1:13,door:[19,11],gx:19,gy:13,ly:12,ic:[18,13]},
+ {name:'Gym',ja:'体育館',                emoji:'🏀',color:'#cfcfcf',x0:24,y0:12,x1:26,y1:13,door:[25,11],gx:25,gy:13,ly:12,ic:[24,13]},
+ {name:'Music Room',ja:'音楽室',         emoji:'🎹',color:'#9b5de5',x0:9, y0:17,x1:11,y1:18,door:[10,16],gx:10,gy:18,ly:17,ic:[9,18]},
+ {name:'Arts & Crafts Room',ja:'図工室', emoji:'🎨',color:'#f15bb5',x0:14,y0:17,x1:16,y1:18,door:[15,16],gx:15,gy:18,ly:17,ic:[14,18]},
+ {name:'Science Room',ja:'理科室',       emoji:'🧪',color:'#1fa88e',x0:19,y0:17,x1:21,y1:18,door:[20,16],gx:20,gy:18,ly:17,ic:[19,18]},
+ {name:'School Office',ja:'事務室',      emoji:'🗂️',color:'#a08a76',x0:24,y0:17,x1:26,y1:18,door:[25,16],gx:25,gy:18,ly:17,ic:[24,18]}];
+const ENTR={x0:1,y0:17,x1:3,y1:18,color:'#b13e53'};     // entrance building (decoration)
+const START={x:2,y:17,d:0};                              // entrance door, facing North (0=N,1=E,2=S,3=W)
+const GRID=Array.from({length:ROWS},()=>Array(COLS).fill('#'));
+const carve=(x0,y0,x1,y1)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)GRID[y][x]='.'};
+carve(2,4,26,4);carve(2,4,2,17);carve(2,15,28,15);carve(28,10,28,15);   // outer paths
+carve(8,4,8,15);carve(21,4,21,10);carve(8,10,28,10);                    // inner paths
+for(const r of ROOMS){carve(r.x0,r.y0,r.x1,r.y1);if(r.door)carve(r.door[0],r.door[1],r.door[0],r.door[1])}
+const MAP=GRID.map(r=>r.join(''));
+/*DATA-END*/
+const ENTRANCE_SPOT={name:'Entrance',ja:'玄関',emoji:'🚪',gx:START.x,gy:START.y};
+const SPOTS=[...ROOMS,ENTRANCE_SPOT];
+const spotOf=(x,y)=>roomAt(x,y)||((x===START.x&&y===START.y)?ENTRANCE_SPOT:null);
+
+const DX=[0,1,0,-1],DY=[-1,0,1,0];
+const FONT="'Fredoka One','Fredoka',system-ui,sans-serif";
+const PREFIX='fredoka-findbiscuit-';
+const T=10;                                  // map pixel-tile size
+const $=(s,r=document)=>r.querySelector(s);
+const isWall=(x,y)=>x<0||y<0||x>=COLS||y>=ROWS||MAP[y][x]==='#';
+const inRect=(r,x,y)=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;
+const roomAt=(x,y)=>ROOMS.find(r=>inRect(r,x,y))||null;
+const isDoor=(x,y)=>ROOMS.some(r=>r.door&&r.door[0]===x&&r.door[1]===y);
+const hex2rgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]};
+const mixc=(a,b,t)=>{const A=hex2rgb(a),B=hex2rgb(b);return A.map((v,i)=>(v+(B[i]-v)*t)|0)};
+const css=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+const hh=(a,b)=>{let h=(Math.imul(a,374761393)+Math.imul(b,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return(h^(h>>>16))>>>0};
+
+/* wall + floor info for the first-person view */
+const WALLINFO=MAP.map((row,y)=>[...row].map((c,x)=>{
+  if(c!=='#')return null;
+  if(inRect(ENTR,x,y))return{c:hex2rgb(ENTR.color),t:0};
+  for(const[dx,dy]of[[0,1],[0,-1],[1,0],[-1,0]]){const r=roomAt(x+dx,y+dy);if(r)return{c:hex2rgb(r.color),t:0}}
+  return{c:[70,160,60],t:1};}));
+const SAND=[[233,201,141],[220,186,125]];
+const FLR=MAP.map((row,y)=>[...row].map((c,x)=>{
+  if(c==='#')return null;
+  const r=roomAt(x,y);let b=SAND[0];
+  if(r)b=mixc('#e9c98d',r.color,.5);else if(isDoor(x,y))b=[185,130,74];
+  return[b,b.map(v=>Math.min(255,(v*1.12)|0))];}));
+
+/* ---------- tiny chiptune beeps ---------- */
+let AC;
+function audio(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}
+/* run a sound only once the browser really lets audio play (some tablets keep it "asleep" until the first tap) */
+function play(fn){try{const a=audio();if(a.state==='running')fn(a,a.currentTime+.02);else a.resume().then(()=>fn(a,a.currentTime+.02)).catch(()=>{})}catch(e){}}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{try{audio()}catch(e){}},{passive:true}));   // wake audio on the first tap
+function beep(f=440,dur=.12,type='square',vol=.05){play((a,t)=>{
+  const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur)})}
+/* ---------- sound effects made in code (no files needed) ---------- */
+function boink(){play((a,t)=>{                          // rubbery BOINK when the kid hits a wall
+  const o=a.createOscillator(),o2=a.createOscillator(),lfo=a.createOscillator(),lg=a.createGain(),g=a.createGain();
+  o.type='sine';o2.type='triangle';
+  for(const[osc,k]of[[o,1],[o2,1.5]]){
+    osc.frequency.setValueAtTime(820*k,t);osc.frequency.exponentialRampToValueAtTime(260*k,t+.08);
+    osc.frequency.exponentialRampToValueAtTime(600*k,t+.19);osc.frequency.exponentialRampToValueAtTime(320*k,t+.34);}
+  lfo.frequency.value=34;lg.gain.value=40;lfo.connect(lg);lg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
+  o.connect(g);o2.connect(g);g.connect(a.destination);
+  o.start(t);o2.start(t);lfo.start(t);o.stop(t+.42);o2.stop(t+.42);lfo.stop(t+.42);})}
+function bark(a,t,base,dur,vol){                        // one happy bark
+  const o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(base*1.5,t);o.frequency.exponentialRampToValueAtTime(base*.75,t+dur);
+  f.type='lowpass';f.Q.value=5;f.frequency.setValueAtTime(2000,t);f.frequency.exponentialRampToValueAtTime(520,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.014);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(f);f.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.02);
+  const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const src=a.createBufferSource(),bp=a.createBiquadFilter(),ng=a.createGain();
+  src.buffer=buf;bp.type='bandpass';bp.frequency.value=1300;ng.gain.value=vol*.5;
+  src.connect(bp);bp.connect(ng);ng.connect(a.destination);src.start(t);}
+function woof(){play((a,t)=>{bark(a,t,330,.17,.3);bark(a,t+.25,390,.21,.32)})}   // woof woof!
+
+/* ---------- pixel sprites (all original art, drawn in code) ---------- */
+function mkCanvas(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  fn((col,px,py,pw,ph)=>{x.fillStyle=col;x.fillRect(px,py,pw,ph)},x);return c}
+const DOG=[0,1].map(f=>mkCanvas(16,16,R=>{          // Biscuit the puppy (2 wag frames)
+  const D='#3b2314',T_='#e0a458',B='#a8672a',C='#f6dcae',BL='#3b5dc9',K='#111',P='#ef476f';
+  R(D,3,1,10,9);R(T_,4,2,8,7);
+  R(D,1,2,3,7);R(B,2,3,2,5);R(D,12,2,3,7);R(B,12,3,2,5);
+  R(C,6,6,4,3);R(K,7,6,2,1);R(K,5,4,1,2);R(K,10,4,1,2);if(f)R(P,7,8,2,1);
+  R(D,4,10,8,5);R(T_,5,10,6,4);R(BL,5,9,6,1);R(C,4,14,3,2);R(C,9,14,3,2);
+  if(f)R(T_,12,10,2,4);else R(T_,2,10,2,4);}));
+const KIDVIEWS=(()=>{                              // Explorer Kid: front, back and side views (original art)
+  const GR='#38b764',DG='#257179',RD='#b13e53',SK='#ffcc99',HR='#6b3f1f',YL='#ffcd75',BR='#a05b2c',DB='#6b3f1f',PT='#3b5dc9',SH='#5d275d',K='#111',PK='#e06a6a',O='#1d1b2f';
+  const make=shapes=>mkCanvas(16,22,R=>{
+    for(const s of shapes)R(O,s[1]-1,s[2]-1,s[3]+2,s[4]+2);        // dark outline first
+    for(const s of shapes)R(s[0],s[1],s[2],s[3],s[4])});
+  const legsFB=f=>f?[[PT,5,15,3,3],[SH,5,18,3,2],[PT,8,15,3,4],[SH,8,19,3,2]]:[[PT,5,15,3,4],[SH,5,19,3,2],[PT,8,15,3,3],[SH,8,18,3,2]];
+  const legsS=f=>f?[[PT,5,15,3,4],[SH,5,19,4,2],[PT,9,15,3,3],[SH,9,18,4,2]]:[[PT,6,15,3,3],[SH,6,18,4,2],[PT,8,15,3,4],[SH,8,19,4,2]];
+  const front=f=>make([[GR,4,1,8,3],[RD,11,0,2,3],[DG,2,4,12,1],[SK,4,5,8,5],[HR,4,5,1,2],[HR,11,5,1,2],[K,6,7,1,2],[K,9,7,1,2],[PK,7,9,2,1],
+    [YL,4,10,8,5],[YL,2,10,2,4],[YL,12,10,2,4],[SK,2,14,2,1],[SK,12,14,2,1],[BR,5,10,1,5],[BR,10,10,1,5],[DB,4,14,8,1],...legsFB(f)]);
+  const back=f=>make([[GR,4,1,8,3],[RD,4,0,2,3],[DG,2,4,12,1],[HR,4,5,8,5],
+    [YL,2,10,2,4],[YL,12,10,2,4],[SK,2,14,2,1],[SK,12,14,2,1],[YL,4,10,8,5],[BR,4,10,8,6],[DB,4,10,8,2],['#d9a066',6,13,4,2],...legsFB(f)]);
+  const side=f=>make([[GR,4,1,8,3],[RD,3,0,2,3],[DG,4,4,10,1],[SK,5,5,7,5],[HR,4,5,3,5],[K,10,7,1,2],['#e0a070',12,8,1,2],[PK,10,9,2,1],
+    [BR,2,10,4,6],[DB,2,10,4,1],[YL,5,10,6,5],['#e0a458',7,11,3,3],[SK,7,14,3,1],[DB,5,14,6,1],...legsS(f)]);
+  const flip=c=>mkCanvas(16,22,(R,x)=>{x.translate(16,0);x.scale(-1,1);x.drawImage(c,0,0)});
+  const v={front:[front(0),front(1)],back:[back(0),back(1)],side:[side(0),side(1)]};
+  v.sideL=[flip(v.side[0]),flip(v.side[1])];
+  return v;})();
+const loadImg=s=>{if(!s)return null;const i=new Image();i.src=s;return i};
+const customPet=loadImg(PET_IMG);
+const customKid={front:loadImg(PLAYER_IMGS.front),side:loadImg(PLAYER_IMGS.side),back:loadImg(PLAYER_IMGS.back)};
+let customSideL=null;
+function kidFor(d,f){                                    // d: 0=N(back) 1=E(side) 2=S(front) 3=W(side, mirrored)
+  const names=['back','side','front','sideL'];const k=names[d];
+  if(okImg(customKid.front)&&okImg(customKid.side)&&okImg(customKid.back)){
+    if(k!=='sideL')return customKid[k];
+    if(!customSideL){const im=customKid.side;customSideL=mkCanvas(im.naturalWidth,im.naturalHeight,(R,x)=>{x.translate(im.naturalWidth,0);x.scale(-1,1);x.drawImage(im,0,0)})}
+    return customSideL;}
+  return KIDVIEWS[k][f];}
+const okImg=i=>i&&i.complete&&i.naturalWidth>0;
+const emojiCache={};
+const emojiSprite=e=>emojiCache[e]||(emojiCache[e]=mkCanvas(16,16,(R,x)=>{x.font='13px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,8,9)}));
+
+/* ---------- pretty pixel map terrain (drawn once) ---------- */
+let terrainCache=null;
+function terrain(){
+  if(terrainCache)return terrainCache;
+  const c=document.createElement('canvas');c.width=COLS*T;c.height=ROWS*T;const x=c.getContext('2d');
+  const R=(col,px,py,w,h)=>{x.fillStyle=col;x.fillRect(px,py,w,h)};
+  const tree=(px,py)=>{R('#24421a',px+1,py+1,8,7);R('#2f8f3a',px+2,py+1,6,6);R('#2f8f3a',px+1,py+2,8,4);R('#58c04a',px+3,py+2,2,2);R('#2d1b0e',px+4,py+7,2,3);R('#8a5a2b',px+4,py+7,2,2)};
+  const flower=(px,py,h)=>{const cs=['#ef476f','#ffd23f','#ffffff'];R(cs[h%3],px+2+(h%5),py+3+(h%4),2,2);R(cs[(h+1)%3],px+6,py+7,2,2)};
+  for(let ty=0;ty<ROWS;ty++)for(let tx=0;tx<COLS;tx++){
+    const px=tx*T,py=ty*T;
+    if(isWall(tx,ty)){
+      R('#4fa83d',px,py,T,T);
+      for(let k=0;k<7;k++){const h=hh(tx*13+k,ty*7+k*3);R(h&1?'#3e8e32':'#6cc24a',px+h%T,py+((h>>4)%T),1,1)}
+      const h=hh(tx,ty)%100,edge=tx===0||ty===0||tx===COLS-1||ty===ROWS-1,fount=tx>=11&&tx<=19&&ty>=5&&ty<=9;
+      if(!fount){if(h<(edge?80:26))tree(px,py);else if(h<40)flower(px,py,h)}
+      continue;
+    }
+    const rm=roomAt(tx,ty);
+    if(rm){
+      R(css(mixc('#e9c58a',rm.color,.35)),px,py,T,T);
+      R(css(mixc('#e9c58a',rm.color,.2)),px,py+4,T,1);R(css(mixc('#e9c58a',rm.color,.2)),px,py+9,T,1);
+      const dk='#6b3f1f';
+      if(isWall(tx,ty-1)){R(css(mixc(rm.color,'#000000',.15)),px,py,T,4);R(dk,px,py+4,T,1)}
+      if(isWall(tx,ty+1))R(dk,px,py+T-2,T,2);
+      if(isWall(tx-1,ty))R(dk,px,py,2,T);
+      if(isWall(tx+1,ty))R(dk,px+T-2,py,2,T);
+    }else if(isDoor(tx,ty)){
+      R('#b9824a',px,py,T,T);R('#8a5a2b',px,py+3,T,1);R('#8a5a2b',px,py+7,T,1);
+      if(isWall(tx-1,ty)){R('#6b3f1f',px,py,2,T)}if(isWall(tx+1,ty)){R('#6b3f1f',px+T-2,py,2,T)}
+      if(isWall(tx,ty-1)){R('#6b3f1f',px,py,T,2)}if(isWall(tx,ty+1)){R('#6b3f1f',px,py+T-2,T,2)}
+    }else{
+      R('#f0d9a0',px,py,T,T);
+      for(let k=0;k<5;k++){const h=hh(tx*17+k,ty*5+k);R('#e6c98a',px+h%T,py+((h>>4)%T),1,1)}
+      R('#d9b06a',px+4,py+4,2,2);
+      if(isWall(tx,ty-1))R('#c9a45f',px,py,T,1);if(isWall(tx,ty+1))R('#c9a45f',px,py+T-1,T,1);
+      if(isWall(tx-1,ty))R('#c9a45f',px,py,1,T);if(isWall(tx+1,ty))R('#c9a45f',px+T-1,py,1,T);
+    }
+  }
+  // entrance building
+  for(const[ex,ey]of[[1,17],[3,17],[1,18],[2,18],[3,18]]){
+    const px=ex*T,py=ey*T;R('#f4e8c1',px,py,T,T);
+    if(ey===17){R('#b13e53',px,py,T,4);R('#7a2535',px,py+4,T,1)}
+    else R('#41a6f6',px+2,py+2,6,5);
+    R('#8a5a2b',px,py+T-1,T,1);}
+  R('#3b5dc9',2*T+1,17*T+1,T-2,T-2);R('#73eff7',2*T+3,17*T+3,T-6,T-6);
+  R('#8a5a2b',3*T+4,16*T+1,1,9);R('#ef476f',3*T+5,16*T+1,4,3);   // little flag
+  // fountain in the garden
+  const fx=15*T,fy=Math.round(7.5*T);
+  const ell=(rx,ry,col)=>{for(let dy=-ry;dy<=ry;dy++){const w=Math.round(rx*Math.sqrt(1-(dy/ry)*(dy/ry)));R(col,fx-w,fy+dy,2*w,1)}};
+  ell(26,17,'#6b7a8f');ell(23,14,'#b8c4d0');ell(20,12,'#41a6f6');ell(12,7,'#73eff7');
+  R('#b8c4d0',fx-3,fy-12,6,14);R('#73eff7',fx-6,fy-14,12,3);R('#ffffff',fx-2,fy-18,4,4);
+  // playground toys
+  R('#b13e53',29*T+1,2*T+1,8,3);R('#e0a458',29*T+2,2*T+4,6,5);R('#3b5dc9',29*T+1,3*T+3,3,7);
+  R('#ffffff',27*T+2,4*T+2,T-4,1);R('#ffffff',27*T+2,5*T+7,T-4,1);
+  terrainCache=c;return c;
+}
+
+function plate(g,text,cx,cy,maxW,fs){
+  g.font=`${fs}px ${FONT}`;let w=g.measureText(text).width+fs*.9;
+  if(w>maxW){fs=fs*maxW/w;g.font=`${fs}px ${FONT}`;w=maxW}
+  const h=fs*1.5;
+  g.fillStyle='#6b3f1f';g.fillRect(cx-w/2-3,cy-h/2-3,w+6,h+6);
+  g.fillStyle='#ffd23f';g.fillRect(cx-w/2,cy-h/2,w,h);
+  g.fillStyle='#fff2a8';g.fillRect(cx-w/2,cy-h/2,w,Math.max(2,h*.12));
+  g.fillStyle='#3b2314';g.textAlign='center';g.textBaseline='middle';g.fillText(text,cx,cy+fs*.06);
+}
+
+const bi=(jp,en)=>`<span class="jp">${jp}</span><span class="en">${en}</span>`;
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Player A…':'プレイヤーAを まっています…','Player A connected ✅':'プレイヤーAが つながったよ！',
+  'Player A left… waiting':'プレイヤーAが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+
+/* =====================================================================
+   MAP VIEW  (Player B)
+   ===================================================================== */
+function makeMap(root){
+  root.innerHTML=`<div class="app">
+   <div class="bar"><div class="chip">${bi('プレイヤーB・ちず','🗺️ Player B · Map')}</div>
+    <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
+    <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><div class="grow"></div>
+    <div class="chip">⭐ <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
+   <div class="goal"></div>
+   <div class="stage"><canvas></canvas><div class="crt"></div></div>
+   <div class="foot"><div class="tip">${bi('ちずを見て、プレイヤーAを ビスケットまで あんないしよう！','Look at the map and guide Player A to Biscuit!')}</div>
+    <span class="pill">Turn left</span><span class="pill">Go straight</span><span class="pill">Turn right</span>
+    <button class="btn small skip">${bi('ビスケットを べつの ばしょに かくす','🔀 Hide Biscuit somewhere new')}</button></div></div>`;
+  const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root);
+  const api={send:()=>{}};
+  let pet=null,lastSpot=null,score=0,popT=0,parts=[];
+  let pos={x:START.x,y:START.y,d:START.d},mx=START.x+.5,my=START.y+.5,hdg=START.d*Math.PI/2;
+
+  function pickPet(){
+    const here=spotOf(pos.x,pos.y);                      // where the explorer is standing now
+    const open=SPOTS.filter(r=>r!==here&&r!==lastSpot&&(r!==ENTRANCE_SPOT||score>=ENTRANCE_AFTER_ROUNDS));
+    const r=open[Math.floor(Math.random()*open.length)];
+    lastSpot=r;pet={x:r.gx,y:r.gy,room:r};popT=performance.now();
+    $('.goal',root).innerHTML=bi(`ビスケットは「<b>${r.emoji}${r.ja}</b>」に かくれているよ！`,`🐶 Biscuit is hiding in the <b>${r.emoji} ${r.name}</b>!`);
+    beep(660,.12);setTimeout(()=>beep(880,.16),110);
+  }
+  const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,score,newPlayer:np});
+  api.setCode=c=>$('.cv',root).textContent=c;
+  api.setStatus=(s,ok)=>{const e=$('.st',root);e.innerHTML=bi(JA_STATUS[s]||(s.startsWith('Problem')?'つながりません':''),s);e.classList.toggle('ok',!!ok)};
+  api.onMsg=m=>{
+    if(m.t==='hello'){sendPet(false)}
+    else if(m.t==='pos'){pos=m;$('.mv',root).textContent=m.moves}
+    else if(m.t==='collect'){
+      for(let i=0;i<30;i++)parts.push({x:pet.x+.5,y:pet.y+.5,vx:(Math.random()-.5)*7,vy:-Math.random()*7-1,l:1,c:['#ffd23f','#fff','#ef476f','#73eff7'][i%4]});
+      score++;$('.sc',root).textContent=score;beep(988,.12);setTimeout(()=>beep(1319,.22),110);
+      pickPet();sendPet(true);}
+  };
+  $('.skip',root).onclick=()=>{pickPet();sendPet(false)};
+  pickPet();
+
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const dpr=window.devicePixelRatio||1,w=stage.clientWidth,h=stage.clientHeight;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+    g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingEnabled=false;
+    g.fillStyle='#0b0a16';g.fillRect(0,0,w,h);
+    const cs=Math.min(w/COLS,h/ROWS),ox=(w-cs*COLS)/2,oy=(h-cs*ROWS)/2;
+    g.drawImage(terrain(),ox,oy,cs*COLS,cs*ROWS);
+    // icons + name plates
+    for(const r of ROOMS){
+      g.drawImage(emojiSprite(r.emoji),ox+r.ic[0]*cs+cs*.08,oy+r.ic[1]*cs+cs*.08,cs*.84,cs*.84);
+      plate(g,r.name,ox+(r.x0+r.x1+1)/2*cs,oy+(r.ly+.5)*cs,cs*3.7,Math.max(9,cs*.36));
+    }
+    plate(g,'Entrance',ox+2.5*cs,oy+18.55*cs,cs*2.9,Math.max(9,cs*.36));
+    // Biscuit
+    if(pet){
+      const k=Math.min(1,(now-popT)/700),s=k<1?1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2):1;
+      const gx=ox+(pet.x+.5)*cs,gy=oy+(pet.y+.5)*cs,sz=cs*1.15*Math.max(.05,s),hop=Math.abs(Math.sin(now/260))*cs*.12;
+      const sp=okImg(customPet)?customPet:DOG[Math.floor(now/320)%2];
+      g.fillStyle='rgba(0,0,0,.25)';g.fillRect(gx-sz*.3,gy+sz*.4,sz*.6,Math.max(2,cs*.07));
+      g.drawImage(sp,gx-sz/2,gy-sz/2-hop,sz,sz);
+      g.fillStyle='#ef476f';g.strokeStyle='#000';g.lineWidth=3;const ay=gy-cs*.75-Math.abs(Math.sin(now/200))*cs*.15;
+      g.beginPath();g.moveTo(gx,ay+cs*.22);g.lineTo(gx-cs*.18,ay-cs*.06);g.lineTo(gx+cs*.18,ay-cs*.06);g.closePath();g.stroke();g.fill();
+    }
+    // Explorer Kid: his body shows which way he is facing (back = north, front = south, side = east/west)
+    const tdx=pos.x+.5-mx,tdy=pos.y+.5-my,moving=Math.hypot(tdx,tdy)>.04;
+    mx+=tdx*Math.min(1,dt*10);my+=tdy*Math.min(1,dt*10);
+    const ksp=kidFor(pos.d,moving?(Math.floor(now/140)&1):0);
+    const kh=cs*2,kw=kh*(ksp.width/ksp.height),kx=ox+mx*cs,feet=oy+my*cs+cs*.42,bob=moving?Math.abs(Math.sin(now/90))*cs*.08:0;
+    g.fillStyle='rgba(0,0,0,.3)';g.fillRect(kx-kw*.32,feet-cs*.06,kw*.64,Math.max(2,cs*.1));
+    g.drawImage(ksp,kx-kw/2,feet-kh-bob,kw,kh);
+    // confetti
+    parts=parts.filter(p=>p.l>0);
+    for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=14*dt;p.l-=dt*.9;
+      g.globalAlpha=Math.max(0,p.l);g.fillStyle=p.c;g.fillRect(ox+p.x*cs,oy+p.y*cs,cs*.14,cs*.14);g.globalAlpha=1}
+    // compass
+    g.fillStyle='#000';g.fillRect(w-58,6,52,26);g.fillStyle='#ffcd75';g.font=`18px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('N ▲',w-32,20);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return api;
+}
+
+/* =====================================================================
+   FIRST-PERSON VIEW  (Player A)  – low-res retro raycaster
+   ===================================================================== */
+function makeExplorer(root){
+  root.innerHTML=`<div class="app">
+   <div class="bar"><div class="chip">👀 Player A</div><div class="grow"></div>
+    <div class="chip">⭐ <b class="sc">0</b></div></div>
+   <div class="stage"><canvas width="192" height="120"></canvas><div class="crt"></div><div class="toast"></div><div class="hint"></div>
+    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player B.<br>Tap BISCUIT when you find it!</p><button>Start!</button></div></div></div>
+   <div class="ctrl">
+    <button class="cbtn L">Turn left</button>
+    <button class="cbtn G">Go straight</button>
+    <button class="cbtn R">Turn right</button></div></div>`;
+  const cv=$('canvas',root),g=cv.getContext('2d'),ov=$('.overlay',root),toast=$('.toast',root),hint=$('.hint',root);
+  const W=192,H=120,img=g.createImageData(W,H),buf=new Uint32Array(img.data.buffer),zbuf=new Float32Array(W);
+  g.imageSmoothingEnabled=false;
+  const P=(r,gg,b)=>(255<<24)|(b<<16)|(gg<<8)|r;
+  const api={send:()=>{}};
+  let cx,cy,d,moves,px,py,tx,ty,ang,angT,busy=false,pet=null,petRect=null,score=0,player=1,toastT;
+
+  function reset(){cx=START.x;cy=START.y;d=START.d;moves=0;px=tx=cx+.5;py=ty=cy+.5;ang=angT=d*Math.PI/2-Math.PI/2;busy=false;
+    api.send({t:'pos',x:cx,y:cy,d,moves})}
+  reset();
+  const say=s=>{toast.textContent=s;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),1100)};
+  const overlay=(h,p,b)=>{$('h2',ov).textContent=h;$('p',ov).innerHTML=p;$('button',ov).textContent=b;ov.classList.remove('hidden')};
+
+  api.onConnected=()=>api.send({t:'hello'});
+  api.onMsg=m=>{if(m.t==='gold'){pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score}};
+  $('button',ov).onclick=()=>{ov.classList.add('hidden');beep(520,.1);api.send({t:'pos',x:cx,y:cy,d,moves})};
+
+  function act(a){
+    if(busy||!ov.classList.contains('hidden'))return;busy=true;
+    if(a==='L'){d=(d+3)%4;angT-=Math.PI/2;beep(380,.07)}
+    else if(a==='R'){d=(d+1)%4;angT+=Math.PI/2;beep(380,.07)}
+    else{const nx=cx+DX[d],ny=cy+DY[d];
+      if(isWall(nx,ny)){px+=DX[d]*.14;py+=DY[d]*.14;say('Bonk! A wall 🧱');boink()}
+      else{cx=nx;cy=ny;tx=cx+.5;ty=cy+.5;moves++;beep(260,.06)}}
+    api.send({t:'pos',x:cx,y:cy,d,moves});
+  }
+  $('.L',root).onclick=()=>act('L');$('.G',root).onclick=()=>act('G');$('.R',root).onclick=()=>act('R');
+  addEventListener('keydown',e=>{const k=e.key;
+    if(k==='ArrowLeft'||k==='a')act('L');else if(k==='ArrowRight'||k==='d')act('R');else if(k==='ArrowUp'||k==='w')act('G')});
+
+  function collect(){
+    if(!pet)return;pet=null;score++;$('.sc',root).textContent=score;
+    woof();setTimeout(()=>{beep(988,.1);setTimeout(()=>beep(1319,.25),100)},520);
+    api.send({t:'collect'});                              // the kid stays where he is
+    overlay('🎉 You found Biscuit!','Great listening and great directions!',"Let's go again!");
+  }
+  cv.addEventListener('pointerdown',e=>{
+    if(!petRect||!petRect.near)return;
+    const r=cv.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;
+    const x=(e.clientX-r.left-ox)/s,y=(e.clientY-r.top-oy)/s,pad=petRect.w*.25;
+    if(x>=petRect.x-pad&&x<=petRect.x+petRect.w+pad&&y>=petRect.y-pad&&y<=petRect.y+petRect.h+pad)collect();
+  });
+
+  const fogOf=dist=>Math.round(Math.max(.25,1-dist/10)*6)/6;
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    ang+=(angT-ang)*Math.min(1,dt*14);if(Math.abs(angT-ang)<.003)ang=angT;
+    const ddx=tx-px,ddy=ty-py,dd=Math.hypot(ddx,ddy);
+    if(dd>.001){const s=Math.min(dd,dt*4.5);px+=ddx/dd*s;py+=ddy/dd*s}else{px=tx;py=ty}
+    busy=(ang!==angT)||dd>.001;
+
+    const dx=Math.cos(ang),dy=Math.sin(ang),plx=-dy*.75,ply=dx*.75,half=H/2;
+    // ceiling (banded sky)
+    for(let y=0;y<half;y++){const t=Math.pow(y/half,1.6),band=Math.round(t*5)/5;
+      buf.fill(P((29+band*30)|0,(43+band*50)|0,(83+band*118)|0),y*W,(y+1)*W)}
+    // floor casting
+    for(let y=half+1;y<H;y++){
+      const rd=.45*H/(y-half),lx=px+rd*(dx-plx),ly=py+rd*(dy-ply),sx=rd*2*plx/W,sy=rd*2*ply/W,f=fogOf(rd);
+      for(let x=0;x<W;x++){
+        const fx=lx+sx*x,fy=ly+sy*x,ci=Math.floor(fx),cj=Math.floor(fy);
+        const chk=(Math.floor(fx*2)+Math.floor(fy*2))&1,cell=FLR[cj]&&FLR[cj][ci],c=cell?cell[chk]:SAND[chk];
+        buf[y*W+x]=P((c[0]*f)|0,(c[1]*f)|0,(c[2]*f)|0);
+      }
+    }
+    // walls
+    for(let i=0;i<W;i++){
+      const cam=2*i/W-1,rx=dx+plx*cam,ry=dy+ply*cam;
+      let mxx=Math.floor(px),myy=Math.floor(py);
+      const ax=Math.abs(1/rx),ay=Math.abs(1/ry);let stx,sty,sdx,sdy;
+      if(rx<0){stx=-1;sdx=(px-mxx)*ax}else{stx=1;sdx=(mxx+1-px)*ax}
+      if(ry<0){sty=-1;sdy=(py-myy)*ay}else{sty=1;sdy=(myy+1-py)*ay}
+      let side=0,hit=false,guard=0;
+      while(!hit&&guard++<40){if(sdx<sdy){sdx+=ax;mxx+=stx;side=0}else{sdy+=ay;myy+=sty;side=1}if(isWall(mxx,myy))hit=true}
+      let dist=Math.max(.05,side===0?sdx-ax:sdy-ay);if(!isFinite(dist))dist=40;
+      zbuf[i]=dist;
+      let wx=side===0?py+dist*ry:px+dist*rx;wx-=Math.floor(wx);const u=(wx*16)|0;
+      const info=(WALLINFO[myy]&&WALLINFO[myy][mxx])||{c:[70,160,60],t:1};
+      const lh=Math.max(1,Math.floor(H*.9/dist)),top=Math.floor((H-lh)/2),y0=Math.max(0,top),y1=Math.min(H-1,top+lh-1);
+      const f=fogOf(dist)*(side?.8:1);
+      for(let y=y0;y<=y1;y++){
+        const v=Math.min(15,Math.floor((y-top)*16/lh));let m;
+        if(info.t===0){const row=v>>2,off=(row&1)?4:0,mortar=(v&3)===0||((u+off)&7)===0;
+          m=mortar?.55:.9+(hh((u+off)>>3,row)%3)*.07}
+        else m=.7+(hh(u,v)&3)*.1;
+        const k=f*m;
+        buf[y*W+i]=P(Math.min(255,info.c[0]*k)|0,Math.min(255,info.c[1]*k)|0,Math.min(255,info.c[2]*k)|0);
+      }
+    }
+    g.putImageData(img,0,0);
+
+    // Biscuit
+    petRect=null;hint.textContent='';
+    if(pet){
+      const sx=pet.x+.5-px,sy=pet.y+.5-py,dist=Math.hypot(sx,sy),sp=okImg(customPet)?customPet:DOG[Math.floor(now/320)%2];
+      if(dist<.6){const sz=H*.55;g.drawImage(sp,Math.round(W/2-sz/2),Math.round(H-sz),Math.round(sz),Math.round(sz));petRect={x:W/2-sz/2,y:H-sz,w:sz,h:sz,near:true}}
+      else{
+        const det=plx*dy-dx*ply,tx_=(dy*sx-dx*sy)/det,ty_=(-ply*sx+plx*sy)/det;
+        if(ty_>.15){
+          const scr=W/2*(1+tx_/ty_),sz=Math.min(H*.8,H/ty_*.42),col=Math.min(W-1,Math.max(0,Math.floor(scr)));
+          if(ty_<zbuf[col]+.3&&scr>-sz&&scr<W+sz){
+            const hop=Math.abs(Math.sin(now/300))*sz*.12,yy=H/2+.45*H/ty_-sz-hop;
+            g.drawImage(sp,Math.round(scr-sz/2),Math.round(yy),Math.round(sz),Math.round(sz));
+            petRect={x:scr-sz/2,y:yy,w:sz,h:sz,near:ty_<=3.2};
+          }
+        }
+      }
+      if(petRect&&petRect.near)hint.textContent='👆 Tap BISCUIT!';
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return api;
+}
+
+/* =====================================================================
+   WIRING: screens + connection by room code
+   ===================================================================== */
+const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)};
+for(const[label,key]of[['Front','front'],['Side','side'],['Back','back']]){
+  const box=document.createElement('div'),c=document.createElement('canvas');c.width=16;c.height=22;
+  const sp=kidFor({front:2,side:1,back:0}[key],0);c.getContext('2d').drawImage(sp,0,0,16,22);
+  box.appendChild(c);box.appendChild(document.createTextNode(label));$('#sheet').appendChild(box);}
+$('#joinBack').onclick=()=>show('home');
+$('#btnSound').onclick=()=>{boink();setTimeout(woof,700)};
+
+$('#btnMap').onclick=()=>{
+  show('screenMap');
+  const app=makeMap($('#mapRoot'));let peer,conn;
+  app.send=m=>{if(conn&&conn.open)conn.send(m)};
+  if(typeof Peer==='undefined'){app.setStatus('No internet ❌',false);return}
+  const open=()=>{
+    const code=String(Math.floor(1000+Math.random()*9000));
+    peer=new Peer(PREFIX+code);
+    peer.on('open',()=>{app.setCode(code);app.setStatus('Waiting for Player A…',false)});
+    peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();open()}else app.setStatus('Problem: '+e.type,false)});
+    peer.on('connection',c=>{
+      if(conn&&conn.open)conn.close();conn=c;
+      c.on('open',()=>app.setStatus('Player A connected ✅',true));
+      c.on('data',m=>app.onMsg(m));
+      c.on('close',()=>app.setStatus('Player A left… waiting',false));
+    });
+  };open();
+};
+
+$('#btnExp').onclick=()=>{show('screenJoin');$('#codeIn').value='';$('#joinMsg').textContent='';setTimeout(()=>$('#codeIn').focus(),50)};
+$('#btnGo').onclick=()=>{
+  const code=$('#codeIn').value.trim(),msg=$('#joinMsg');
+  if(!/^\d{4}$/.test(code)){msg.textContent='Please type 4 numbers';return}
+  if(typeof Peer==='undefined'){msg.textContent='No internet connection ❌';return}
+  msg.style.color='#f4e8c1';msg.textContent='Connecting…';
+  const peer=new Peer();let app=null,done=false;
+  peer.on('error',e=>{msg.style.color='#ff8fa3';msg.textContent=e.type==='peer-unavailable'?'Room not found. Check the code!':'Problem: '+e.type});
+  peer.on('open',()=>{
+    const conn=peer.connect(PREFIX+code,{reliable:true});
+    setTimeout(()=>{if(!done){msg.style.color='#ff8fa3';msg.textContent='Could not connect. Try again!'}},12000);
+    conn.on('open',()=>{done=true;show('screenExp');app=makeExplorer($('#expRoot'));
+      app.send=m=>{if(conn.open)conn.send(m)};app.onConnected();});
+    conn.on('data',m=>app&&app.onMsg(m));
+    conn.on('close',()=>{if(app)alert('Connection lost. Reload the page and join again.')});
+  });
+};
+$('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnGo').click()});
+
+$('#btnDemo').onclick=()=>{
+  show('screenDemo');
+  const m=makeMap($('#demoMap')),e=makeExplorer($('#demoExp'));
+  m.send=x=>setTimeout(()=>e.onMsg(x),0);e.send=x=>setTimeout(()=>m.onMsg(x),0);
+  m.setCode('DEMO');m.setStatus('Demo mode',true);e.onConnected();
+};
+</script>
+</body>
+</html>
