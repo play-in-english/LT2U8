@@ -108,6 +108,8 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
   <button class="big b" id="btnMap">🗺️ I am the MAP (Player B)</button>
   <button class="big a" id="btnExp">👀 I am the EXPLORER (Player A)</button>
   <button class="big c" id="btnSound">🔊 Test sounds</button>
+  <button class="big c" id="btnNet">📡 Test connection</button>
+  <pre id="netOut" class="note" style="text-align:left;white-space:pre-wrap;margin:0"></pre>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
   <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens EXPLORER and types that code.</p>
 </div>
@@ -615,6 +617,23 @@ for(const[label,key]of[['Front','front'],['Side','side'],['Back','back']]){
 $('#joinBack').onclick=()=>show('home');
 $('#btnSound').onclick=()=>{boink();setTimeout(woof,700)};
 
+/* ---------- connection test: which servers can THIS device reach? ---------- */
+$('#btnNet').onclick=()=>{
+  const out=$('#netOut'),lines=[];
+  if(typeof mqtt==='undefined'){out.textContent='Connection library missing';return}
+  out.textContent='Testing… (up to 10 seconds)';
+  let left=BROKERS.length;
+  BROKERS.forEach(url=>{
+    const t=Date.now(),name=url.replace('wss://','').replace('/mqtt','');let c=null,fin=false;
+    const f=ok=>{if(fin)return;fin=true;try{c&&c.end(true)}catch(_){}
+      lines.push((ok?'✅ '+(Date.now()-t)+'ms  ':'❌ blocked/failed  ')+name);
+      if(--left===0)out.textContent=lines.sort().join('\n')+(lines.some(l=>l[0]==='✅')?'':'\nNo server reachable from this device/network.')};
+    try{c=mqtt.connect(url,{protocolVersion:4,reconnectPeriod:0,connectTimeout:8000,clientId:'fbt'+Math.random().toString(36).slice(2,8)})}catch(e){f(false);return}
+    c.on('connect',()=>f(true));c.on('error',()=>f(false));c.on('close',()=>f(false));
+    setTimeout(()=>f(false),10000);
+  });
+};
+
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
 $('#btnMap').onclick=()=>{
   show('screenMap');
@@ -629,7 +648,7 @@ $('#btnMap').onclick=()=>{
     if(gate.owner)app.setStatus('Explorer connected ✅',true);
     else if(link.upCount()>0)app.setStatus('Waiting for Explorer…',false);
     else if(Date.now()-t0<12000)app.setStatus('Starting…',false);
-    else app.setStatus('Problem: cannot reach the connection servers. Check internet.',false)};
+    else app.setStatus('Problem: cannot reach the connection servers ('+link.upCount()+'/'+BROKERS.length+')',false)};
   link=makeLink(code,'map',(m,via)=>{
     if(!m||!m.sid)return;
     const r=gate.admit(m,via);
@@ -686,7 +705,7 @@ $('#btnGo').onclick=()=>{
   const hello=()=>{if(link.upCount())link.send({t:'hello',sid,pid:0,col:0})};
   timers.push(setInterval(hello,1500));hello();
   timers.push(setTimeout(()=>{if(!link.upCount())fail('Cannot reach the connection servers. Check Wi-Fi / data.')},15000));
-  timers.push(setTimeout(()=>fail('Room not found. Check the '+CODE_LEN+'-digit code and that the MAP screen is open.'),26000));
+  timers.push(setTimeout(()=>fail('Room not found. Check the '+CODE_LEN+'-digit code and that the MAP screen is open and not showing a Problem message.'),26000));
   addEventListener('pagehide',()=>{try{link.send({t:'bye',sid})}catch(_){}});
 };
 $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnGo').click()});
