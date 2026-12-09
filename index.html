@@ -71,6 +71,7 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .jp{display:block;font-family:'DotGothic16','Fredoka One',sans-serif;font-size:.84em;letter-spacing:1px;line-height:1.25;color:var(--gold);text-transform:none}
 .en{display:block;line-height:1.15}
 .chip.code{display:flex;align-items:center;gap:8px}
+.goal:empty{display:none}
 .goal .jp{color:#5d275d;font-size:1.02em}
 .btn.small .jp{color:#fff}
 .tip{font-size:13px;text-align:center;text-transform:none;max-width:260px}
@@ -105,11 +106,8 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
   <h1>🐶 Find Biscuit!</h1>
   <p class="sub">Listen. Give directions. Find the puppy!</p>
   <div class="sheet" id="sheet"></div>
-  <button class="big b" id="btnMap">🗺️ I am the MAP (Player B)</button>
-  <button class="big a" id="btnExp">👀 I am the EXPLORER (Player A)</button>
-  <button class="big c" id="btnSound">🔊 Test sounds</button>
-  <button class="big c" id="btnNet">📡 Test connection</button>
-  <pre id="netOut" class="note" style="text-align:left;white-space:pre-wrap;margin:0"></pre>
+  <button class="big b" id="btnMap">🗺️ I am the MAP (Player A)</button>
+  <button class="big a" id="btnExp">👀 I am the EXPLORER (Player B)</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
   <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens EXPLORER and types that code.</p>
 </div>
@@ -395,21 +393,21 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Explorer…':'プレイヤーAを まっています…','Explorer connected ✅':'プレイヤーAが つながったよ！',
-  'Explorer disconnected. Waiting…':'プレイヤーAが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Explorer…':'プレイヤーBを まっています…','Explorer connected ✅':'プレイヤーBが つながったよ！',
+  'Explorer disconnected. Waiting…':'プレイヤーBが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
-   MAP VIEW  (Player B)
+   MAP VIEW  (Player A)
    ===================================================================== */
 function makeMap(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">${bi('プレイヤーB・ちず','🗺️ Player B · Map')}</div>
+   <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">⭐ <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
+    <div class="chip">🐶 <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
    <div class="stage"><canvas></canvas><div class="crt"></div></div>
-   <div class="foot"><div class="tip">${bi('ちずを見て、プレイヤーAを ビスケットまで あんないしよう！','Look at the map and guide Player A to Biscuit!')}</div>
+   <div class="foot"><div class="tip">${bi('ちずを見て、プレイヤーBを ビスケットまで あんないしよう！','Look at the map and guide Player B to Biscuit!')}</div>
     <span class="pill">Turn left</span><span class="pill">Go straight</span><span class="pill">Turn right</span>
     <button class="btn small skip">${bi('ビスケットを べつの ばしょに かくす','🔀 Hide Biscuit somewhere new')}</button></div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root);
@@ -417,15 +415,24 @@ function makeMap(root){
   let pet=null,lastSpot=null,score=0,popT=0,parts=[],petSeq=0;
   let pos={x:START.x,y:START.y,d:START.d},mx=START.x+.5,my=START.y+.5,hdg=START.d*Math.PI/2;
 
+  /* Biscuit visits EVERY hiding place once before any place is used again */
+  let seen=new Set();
+  const eligible=r=>r!==ENTRANCE_SPOT||score>=ENTRANCE_AFTER_ROUNDS;
+  function nextSpot(){
+    const here=spotOf(pos.x,pos.y);                          // never where the explorer already stands
+    const ok=r=>eligible(r)&&r!==here&&r!==lastSpot;
+    let pool=SPOTS.filter(r=>ok(r)&&!seen.has(r));
+    if(!pool.length){seen=new Set();pool=SPOTS.filter(ok)}   // every place used: start a new round
+    const r=pool[Math.floor(Math.random()*pool.length)];
+    seen.add(r);return r;}
+
   function pickPet(){
-    const here=spotOf(pos.x,pos.y);
-    const open=SPOTS.filter(r=>r!==here&&r!==lastSpot&&(r!==ENTRANCE_SPOT||score>=ENTRANCE_AFTER_ROUNDS));
-    const r=open[Math.floor(Math.random()*open.length)];
+    const r=nextSpot();
     lastSpot=r;pet={x:r.gx,y:r.gy,room:r,id:++petSeq};popT=performance.now();
     $('.goal',root).innerHTML=bi(`ビスケットは「<b>${r.emoji}${r.ja}</b>」に かくれているよ！`,`🐶 Biscuit is hiding in the <b>${r.emoji} ${r.name}</b>!`);
     beep(660,.12);setTimeout(()=>beep(880,.16),110);
   }
-  const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,score,newPlayer:np});
+  const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,rn:pet.room.name,rj:pet.room.ja,re:pet.room.emoji,score,newPlayer:np});
   api.petId=()=>pet?pet.id:0;
   api.setCode=c=>$('.cv',root).textContent=c;
   api.setStatus=(s,ok)=>{const e=$('.st',root);e.innerHTML=bi(JA_STATUS[s]||'',s);e.classList.toggle('ok',!!ok)};
@@ -481,14 +488,15 @@ function makeMap(root){
 }
 
 /* =====================================================================
-   FIRST-PERSON VIEW  (Player A)  – low-res retro raycaster
+   FIRST-PERSON VIEW  (Player B)  – low-res retro raycaster
    ===================================================================== */
 function makeExplorer(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">👀 Player A</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">⭐ <b class="sc">0</b></div></div>
+   <div class="bar"><div class="chip">👀 Player B</div><button class="btn small home"></button><div class="grow"></div>
+    <div class="chip">🐶 <b class="sc">0</b></div></div>
+   <div class="goal"></div>
    <div class="stage"><canvas width="192" height="120"></canvas><div class="crt"></div><div class="toast"></div><div class="hint"></div>
-    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player B.<br>Tap BISCUIT when you find it!</p><button>Start!</button></div></div></div>
+    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player A.<br>Tap BISCUIT when you find it!</p><button>Start!</button></div></div></div>
    <div class="ctrl">
     <button class="cbtn L">Turn left</button>
     <button class="cbtn G">Go straight</button>
@@ -510,7 +518,7 @@ function makeExplorer(root){
   const overlay=(h,p,b)=>{$('h2',ov).textContent=h;$('p',ov).innerHTML=p;$('button',ov).textContent=b;ov.classList.remove('hidden')};
 
   api.onConnected=()=>snd({t:'hello'});
-  api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score}};
+  api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;if(m.rn)$('.goal',root).innerHTML=bi(`ビスケットは「<b>${m.re} ${m.rj}</b>」に かくれているよ！`,`🐶 Biscuit is hiding in the <b>${m.re} ${m.rn}</b>!`);$('.sc',root).textContent=score}};
   $('button',ov).onclick=()=>{ov.classList.add('hidden');beep(520,.1);snd({t:'pos',x:cx,y:cy,d,moves})};
 
   function act(a){
@@ -616,24 +624,6 @@ for(const[label,key]of[['Front','front'],['Side','side'],['Back','back']]){
   const sp=kidFor({front:2,side:1,back:0}[key],0);c.getContext('2d').drawImage(sp,0,0,16,22);
   box.appendChild(c);box.appendChild(document.createTextNode(label));$('#sheet').appendChild(box);}
 $('#joinBack').onclick=()=>show('home');
-$('#btnSound').onclick=()=>{boink();setTimeout(woof,700)};
-
-/* ---------- connection test: which servers can THIS device reach? ---------- */
-$('#btnNet').onclick=()=>{
-  const out=$('#netOut'),lines=[];
-  if(typeof mqtt==='undefined'){out.textContent='Connection library missing';return}
-  out.textContent='Testing… (up to 10 seconds)';
-  let left=BROKERS.length;
-  BROKERS.forEach(url=>{
-    const t=Date.now(),name=url.replace('wss://','').replace('/mqtt','');let c=null,fin=false;
-    const f=ok=>{if(fin)return;fin=true;try{c&&c.end(true)}catch(_){}
-      lines.push((ok?'✅ '+(Date.now()-t)+'ms  ':'❌ blocked/failed  ')+name);
-      if(--left===0)out.textContent=lines.sort().join('\n')+(lines.some(l=>l[0]==='✅')?'':'\nNo server reachable from this device/network.')};
-    try{c=mqtt.connect(url,{protocolVersion:4,reconnectPeriod:0,connectTimeout:8000,clientId:'fbt'+Math.random().toString(36).slice(2,8)})}catch(e){f(false);return}
-    c.on('connect',()=>f(true));c.on('error',()=>f(false));c.on('close',()=>f(false));
-    setTimeout(()=>f(false),10000);
-  });
-};
 
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
 $('#btnMap').onclick=()=>{
