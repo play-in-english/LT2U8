@@ -98,13 +98,13 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
   <button class="big a" id="btnExp">👀 I am the EXPLORER (Player A)</button>
   <button class="big c" id="btnSound">🔊 Test sounds</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
-  <p class="note">Each group: one device opens the MAP and shows a 4-digit code. The other device opens EXPLORER and types that code.</p>
+  <p class="note">Each group: one device opens the MAP and shows a 8-digit code. The other device opens EXPLORER and types that code.</p>
 </div>
 
 <div id="screenJoin" class="screen hidden">
   <h1 style="font-size:clamp(30px,7vw,56px)">Type the code</h1>
-  <p class="sub">Look at the MAP screen for the 4 numbers</p>
-  <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="----" autocomplete="off">
+  <p class="sub">Look at the MAP screen for the 8 numbers</p>
+  <input id="codeIn" inputmode="numeric" maxlength="8" placeholder="--------" autocomplete="off">
   <button class="big a" id="btnGo">JOIN!</button>
   <div id="joinMsg"></div>
   <button class="big c" id="joinBack">← Back</button>
@@ -565,38 +565,133 @@ $('#btnSound').onclick=()=>{boink();setTimeout(woof,700)};
 
 $('#btnMap').onclick=()=>{
   show('screenMap');
-  const app=makeMap($('#mapRoot'));let peer,conn;
+  const app=makeMap($('#mapRoot'));let peer=null,conn=null,opening=false;
   app.send=m=>{if(conn&&conn.open)conn.send(m)};
-  if(typeof Peer==='undefined'){app.setStatus('No internet ❌',false);return}
-  const open=()=>{
-    const code=String(Math.floor(1000+Math.random()*9000));
-    peer=new Peer(PREFIX+code);
-    peer.on('open',()=>{app.setCode(code);app.setStatus('Waiting for Player A…',false)});
-    peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();open()}else app.setStatus('Problem: '+e.type,false)});
-    peer.on('connection',c=>{
-      if(conn&&conn.open)conn.close();conn=c;
-      c.on('open',()=>app.setStatus('Player A connected ✅',true));
-      c.on('data',m=>app.onMsg(m));
-      c.on('close',()=>app.setStatus('Player A left… waiting',false));
+  if(typeof Peer==='undefined'){app.setStatus('PeerJS did not load. Check internet.',false);return}
+
+  // Long numeric IDs reduce accidental collisions. PeerServer also rejects
+  // duplicate active IDs; on that error we automatically choose another.
+  const makeRoomCode=()=>String(Math.floor(10000000+Math.random()*90000000));
+  const openRoom=()=>{
+    if(opening)return;
+    opening=true;
+    const code=makeRoomCode();
+    try{
+      peer=new Peer(PREFIX+code,{
+        debug:1,
+        config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}],sdpSemantics:'unified-plan'}
+      });
+    }catch(e){opening=false;app.setStatus('Could not start connection. Reload.',false);return}
+    peer.on('open',()=>{
+      opening=false;
+      app.setCode(code);
+      app.setStatus('Waiting for Explorer…',false);
     });
-  };open();
+    peer.on('error',e=>{
+      if(e.type==='unavailable-id'){
+        opening=false;
+        try{peer.destroy()}catch(_){}
+        setTimeout(openRoom,250+Math.random()*500);
+      }else{
+        opening=false;
+        app.setStatus('Connection server error: '+e.type,false);
+      }
+    });
+    peer.on('connection',c=>{
+      // This activity is designed for one Explorer per MAP.
+      if(conn&&conn.open){c.close();return}
+      conn=c;
+      c.on('open',()=>app.setStatus('Explorer connected ✅',true));
+      c.on('data',m=>app.onMsg(m));
+      c.on('error',e=>app.setStatus('Link issue: '+e.type,false));
+      c.on('close',()=>{
+        conn=null;
+        app.setStatus('Explorer disconnected. Waiting…',false);
+      });
+    });
+    peer.on('disconnected',()=>{
+      app.setStatus('Connection server disconnected. Trying to reconnect…',false);
+      try{peer.reconnect()}catch(_){}
+    });
+  };
+  openRoom();
 };
 
-$('#btnExp').onclick=()=>{show('screenJoin');$('#codeIn').value='';$('#joinMsg').textContent='';setTimeout(()=>$('#codeIn').focus(),50)};
+$('#btnExp').onclick=()=>{
+  show('screenJoin');
+  $('#codeIn').value='';
+  $('#joinMsg').textContent='';
+  setTimeout(()=>$('#codeIn').focus(),50);
+};
+
 $('#btnGo').onclick=()=>{
   const code=$('#codeIn').value.trim(),msg=$('#joinMsg');
-  if(!/^\d{4}$/.test(code)){msg.textContent='Please type 4 numbers';return}
-  if(typeof Peer==='undefined'){msg.textContent='No internet connection ❌';return}
-  msg.style.color='#f4e8c1';msg.textContent='Connecting…';
-  const peer=new Peer();let app=null,done=false;
-  peer.on('error',e=>{msg.style.color='#ff8fa3';msg.textContent=e.type==='peer-unavailable'?'Room not found. Check the code!':'Problem: '+e.type});
+  if(!/^\d{8}$/.test(code)){msg.textContent='Please type all 8 numbers';return}
+  if(typeof Peer==='undefined'){msg.textContent='PeerJS did not load. Check internet.';return}
+  msg.style.color='#f4e8c1';
+  msg.textContent='Connecting… keep both screens open';
+  const peer=new Peer({
+    debug:1,
+    config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}],sdpSemantics:'unified-plan'}
+  });
+  let app=null,done=false,attempt=0,activeConn=null,timeoutId=null;
+  const finishError=(text)=>{
+    if(done)return;
+    msg.style.color='#ff8fa3';
+    msg.textContent=text;
+    if(timeoutId)clearTimeout(timeoutId);
+  };
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable')finishError('Room not found. Recheck the 8-digit code.');
+    else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error')
+      finishError('Cannot reach the connection server. Check Wi-Fi/mobile data.');
+    else finishError('Connection problem: '+e.type+'. Try again.');
+  });
   peer.on('open',()=>{
-    const conn=peer.connect(PREFIX+code,{reliable:true});
-    setTimeout(()=>{if(!done){msg.style.color='#ff8fa3';msg.textContent='Could not connect. Try again!'}},12000);
-    conn.on('open',()=>{done=true;show('screenExp');app=makeExplorer($('#expRoot'));
-      app.send=m=>{if(conn.open)conn.send(m)};app.onConnected();});
-    conn.on('data',m=>app&&app.onMsg(m));
-    conn.on('close',()=>{if(app)alert('Connection lost. Reload the page and join again.')});
+    const connectAttempt=()=>{
+      if(done)return;
+      attempt++;
+      msg.style.color='#f4e8c1';
+      msg.textContent=attempt===1?'Connecting to MAP…':'Retrying connection ('+attempt+'/3)…';
+      activeConn=peer.connect(PREFIX+code,{reliable:true,serialization:'json'});
+      let attemptFinished=false;
+      const retryOrFail=()=>{
+        if(done||attemptFinished)return;
+        attemptFinished=true;
+        try{activeConn.close()}catch(_){}
+        if(attempt<3)setTimeout(connectAttempt,900);
+        else finishError('Could not connect. Try both devices on stable internet, then retry.');
+      };
+      const perAttemptTimer=setTimeout(retryOrFail,10000);
+      activeConn.on('open',()=>{
+        if(done)return;
+        done=true;attemptFinished=true;
+        clearTimeout(perAttemptTimer);
+        if(timeoutId)clearTimeout(timeoutId);
+        show('screenExp');
+        app=makeExplorer($('#expRoot'));
+        app.send=m=>{if(activeConn&&activeConn.open)activeConn.send(m)};
+        app.onConnected();
+      });
+      activeConn.on('data',m=>app&&app.onMsg(m));
+      activeConn.on('error',e=>{
+        clearTimeout(perAttemptTimer);
+        if(!done)retryOrFail();
+      });
+      activeConn.on('close',()=>{
+        clearTimeout(perAttemptTimer);
+        if(done&&app)alert('Connection lost. Reload the page and join again.');
+        else retryOrFail();
+      });
+    };
+    connectAttempt();
+    timeoutId=setTimeout(()=>{
+      if(!done)finishError('Timed out. Check the code and both internet connections, then retry.');
+    },32000);
+  });
+  peer.on('disconnected',()=>{
+    if(!done)finishError('Connection server disconnected. Please retry.');
+    try{peer.reconnect()}catch(_){}
   });
 };
 $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnGo').click()});
