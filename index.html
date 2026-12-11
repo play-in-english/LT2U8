@@ -409,8 +409,8 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Explorer…':'プレイヤーBを まっています…','Explorer connected ✅':'プレイヤーBが つながったよ！',
-  'Explorer disconnected. Waiting…':'プレイヤーBが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Explorer…':'せんせいを まっています…','Explorer connected ✅':'せんせいが つながったよ！',
+  'Explorer disconnected. Waiting…':'せんせいが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)
