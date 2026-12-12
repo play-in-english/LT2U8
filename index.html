@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Find Biscuit</title>
+<title>Hide and Seek</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Fredoka+One&display=swap" rel="stylesheet">
@@ -39,6 +39,7 @@ button{font-family:inherit;font-weight:400;cursor:pointer;letter-spacing:1px}
    linear-gradient(45deg,#26244a 25%,transparent 25%,transparent 75%,#26244a 75%) 0 0/40px 40px,
    linear-gradient(45deg,#26244a 25%,transparent 25%,transparent 75%,#26244a 75%) 20px 20px/40px 40px,#1d1b2f}
 h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 #000;text-transform:uppercase}
+.modes{display:flex;gap:12px;margin:6px 0}.mode{font:inherit;font-size:clamp(18px,4vw,28px);padding:10px 22px;border:4px solid #000;border-radius:8px;background:#3a3a55;color:#ddd;cursor:pointer;opacity:.75}.mode small{display:block;font-size:.5em}.mode.on{background:var(--green);color:#000;opacity:1;box-shadow:0 5px 0 #000}
 .sub{font-size:clamp(16px,3vw,22px);color:var(--cream);margin:0 0 6px}
 .big{font-size:clamp(18px,3.6vw,28px);padding:16px 24px;border:4px solid #000;border-radius:8px;color:#fff;
   box-shadow:0 8px 0 #000;min-width:min(430px,90vw);text-transform:uppercase}
@@ -103,13 +104,14 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 <body>
 
 <div id="home" class="screen">
-  <h1>🐶 Find Biscuit!</h1>
-  <p class="sub">Listen. Give directions. Find the puppy!</p>
+  <p class="sub" style="font-size:clamp(22px,5vw,40px);color:var(--gold);margin:0">Let's play</p>
+  <h1 style="font-size:clamp(34px,10vw,84px);text-transform:none">🙈 HIDE and SEEK!</h1>
+  <div class="modes"><button class="mode on" id="mEasy">EASY<small>no time limit</small></button><button class="mode" id="mHard">HARD<small>⏱ <span class="hs">45</span> seconds</small></button></div>
   <div class="sheet" id="sheet"></div>
-  <button class="big b" id="btnMap">🗺️ PLAYER A: MAP</button>
-  <button class="big a" id="btnExp">👀 PLAYER B: TEACHER</button>
+  <button class="big b" id="btnMap">🗺️ PLAYER 1: MAP</button>
+  <button class="big a" id="btnExp">👀 PLAYER 2: SEEKER<small style="display:block;font-size:.55em;opacity:.85"></small></button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
-  <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens EXPLORER and types that code.</p>
+  <p class="note">Each group: Player 1 opens the MAP, picks EASY or HARD and shows a 6-digit code. Player 2 opens SEEKER and types that code.</p>
 </div>
 
 <div id="screenJoin" class="screen hidden">
@@ -149,7 +151,9 @@ const BROKERS=[
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081',
   'wss://broker.connectmq.com:8084/mqtt'];
-const TOPIC='fbiscuit-26/';
+const HARD_SECS=45;   // time limit in HARD mode
+let HARD=false;
+const TOPIC='hideseek-26/';
 const CODE_LEN=6;
 const STALE_MS=12000;      // Explorer silent this long = Explorer has left, room opens again
 
@@ -241,7 +245,7 @@ const spotOf=(x,y)=>roomAt(x,y)||((x===START.x&&y===START.y)?ENTRANCE_SPOT:null)
 
 const DX=[0,1,0,-1],DY=[-1,0,1,0];
 const FONT="'Fredoka One','Fredoka',system-ui,sans-serif";
-const PREFIX='fredoka-findbiscuit-';
+const PREFIX='fredoka-hideseek-';
 const T=10;
 const $=(s,r=document)=>r.querySelector(s);
 const isWall=(x,y)=>x<0||y<0||x>=COLS||y>=ROWS||MAP[y][x]==='#';
@@ -301,13 +305,13 @@ function woof(){try{BISCUIT_SND.currentTime=0;const p=BISCUIT_SND.play();if(p&&p
 /* ---------- pixel sprites ---------- */
 function mkCanvas(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
   fn((col,px,py,pw,ph)=>{x.fillStyle=col;x.fillRect(px,py,pw,ph)},x);return c}
-const DOG=[0,1].map(f=>mkCanvas(16,16,R=>{
-  const D='#3b2314',T_='#e0a458',B='#a8672a',C='#f6dcae',BL='#3b5dc9',K='#111',P='#ef476f';
-  R(D,3,1,10,9);R(T_,4,2,8,7);
-  R(D,1,2,3,7);R(B,2,3,2,5);R(D,12,2,3,7);R(B,12,3,2,5);
-  R(C,6,6,4,3);R(K,7,6,2,1);R(K,5,4,1,2);R(K,10,4,1,2);if(f)R(P,7,8,2,1);
-  R(D,4,10,8,5);R(T_,5,10,6,4);R(BL,5,9,6,1);R(C,4,14,3,2);R(C,9,14,3,2);
-  if(f)R(T_,12,10,2,4);else R(T_,2,10,2,4);}));
+const DOG=[0,1].map(f=>mkCanvas(16,16,R=>{   // boy in a RED shirt (the hider)
+  const RD='#e63946',SK='#ffcc99',HR='#3b2314',K='#111',PK='#e06a6a',PT='#2b4c9b',SH='#222',O='#1d1b2f';
+  const sh=[[HR,4,1,8,3],[SK,4,4,8,5],[HR,4,4,1,2],[HR,11,4,1,2],[K,6,6,1,2],[K,9,6,1,2],[PK,7,8,2,1],
+    [RD,4,9,8,4],[RD,2,9,2,3],[SK,2,12,2,1],[PT,5,13,3,2],[PT,8,13,3,2],[SH,5,15,3,1],[SH,8,15,3,1]];
+  if(f)sh.push([SK,12,4,2,2],[RD,12,6,2,4]);else sh.push([RD,12,9,2,3],[SK,12,12,2,1]);
+  for(const q of sh)R(O,q[1]-1,q[2]-1,q[3]+2,q[4]+2);
+  for(const q of sh)R(q[0],q[1],q[2],q[3],q[4]);}));
 const KIDVIEWS=(()=>{
   const GR='#38b764',DG='#257179',RD='#b13e53',SK='#ffcc99',HR='#6b3f1f',YL='#ffcd75',BR='#a05b2c',DB='#6b3f1f',PT='#3b5dc9',SH='#5d275d',K='#111',PK='#e06a6a',O='#1d1b2f';
   const make=shapes=>mkCanvas(16,22,R=>{
@@ -410,23 +414,23 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Explorer…':'せんせいを まっています…','Explorer connected ✅':'せんせいが つながったよ！',
-  'Explorer disconnected. Waiting…':'せんせいが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Seeker…':'さがすこを まっています…','Seeker connected ✅':'さがすこが つながったよ！',
+  'Seeker disconnected. Waiting…':'さがすこが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)
    ===================================================================== */
 function makeMap(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
+   <div class="bar"><div class="chip">${bi('プレイヤー1・ちず','🗺️ Player 1 · Map')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">🐶 <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
+    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">⭐ <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
    <div class="stage"><canvas></canvas><div class="crt"></div></div>
-   <div class="foot"><div class="tip">${bi('ちずを見て、せんせいを ビスケットまで あんないしよう！','Look at the map and guide TEACHER to Biscuit!')}</div>
+   <div class="foot"><div class="tip">${bi('ちずを見て あんないしよう！','Guide the SEEKER (yellow shirt) to the boy in the red shirt!')}</div>
     <span class="pill">Turn left</span><span class="pill">Go straight</span><span class="pill">Turn right</span>
-    <button class="btn small skip">${bi('ビスケットを べつの ばしょに かくす','🔀 Hide Biscuit somewhere new')}</button></div></div>`;
+    <button class="btn small skip">${bi('あかいシャツのこを べつの ばしょに かくす','🔀 Hide the boy somewhere new')}</button></div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root);
   const api={send:()=>{}};
   let pet=null,lastSpot=null,score=0,popT=0,parts=[],petSeq=0;
@@ -446,15 +450,20 @@ function makeMap(root){
   function pickPet(){
     const r=nextSpot();
     lastSpot=r;pet={x:r.gx,y:r.gy,room:r,id:++petSeq};popT=performance.now();
-    $('.goal',root).innerHTML=bi(`ビスケットは「<b>${r.emoji}${r.ja}</b>」に かくれているよ！`,`🐶 Biscuit is hiding in the <b>${r.emoji} ${r.name}</b>!`);
+    $('.goal',root).innerHTML=bi(`あかいシャツのこ：<b>${r.emoji}${r.ja}</b>`,`🔴 The boy in the red shirt is hiding in the <b>${r.emoji} ${r.name}</b>!`);
     beep(660,.12);setTimeout(()=>beep(880,.16),110);
   }
-  const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,score,newPlayer:np});
+  const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,score,newPlayer:np,hard:HARD?1:0});
   api.petId=()=>pet?pet.id:0;
   api.setCode=c=>$('.cv',root).textContent=c;
   api.setStatus=(s,ok)=>{const e=$('.st',root);e.innerHTML=bi(JA_STATUS[s]||'',s);e.classList.toggle('ok',!!ok)};
   api.onMsg=m=>{
     if(m.t==='hello'){sendPet(false)}
+    else if(m.t==='timer'){
+      const tm=$('.tm',root);tm.style.display=HARD?'':'none';$('.tl',root).textContent=m.tl;tm.style.color=m.tl<=10?'#ff8fa3':'';
+      let lb=$('.lose',stage);
+      if(m.lose&&!lb){lb=document.createElement('div');lb.className='lose';lb.style.cssText='position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(11,10,22,.88);color:#ff8fa3;font-size:clamp(34px,8vw,80px);text-align:center;z-index:5';lb.innerHTML='YOU LOSE.<div style="font-size:.5em;color:#f4e8c1">Try again.</div>';stage.appendChild(lb);beep(200,.3)}
+      else if(!m.lose&&lb)lb.remove();}
     else if(m.t==='pos'){pos=m;$('.mv',root).textContent=m.moves}
     else if(m.t==='collect'){
       for(let i=0;i<30;i++)parts.push({x:pet.x+.5,y:pet.y+.5,vx:(Math.random()-.5)*7,vy:-Math.random()*7-1,l:1,c:['#ffd23f','#fff','#ef476f','#73eff7'][i%4]});
@@ -463,6 +472,7 @@ function makeMap(root){
   };
   $('.skip',root).onclick=()=>{pickPet();sendPet(false)};
   wireHome($('.home',root));
+  (()=>{const tm=$('.tm',root);if(HARD){tm.style.display='';$('.tl',root).textContent=HARD_SECS}})();
   pickPet();
 
   let last=performance.now();
@@ -509,10 +519,10 @@ function makeMap(root){
    ===================================================================== */
 function makeExplorer(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">👀 Player B</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">🐶 <b class="sc">0</b></div></div>
+   <div class="bar"><div class="chip">👀 Player 2 · Seeker</div><button class="btn small home"></button><div class="grow"></div>
+    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">⭐ <b class="sc">0</b></div></div>
    <div class="stage"><canvas width="192" height="120"></canvas><div class="crt"></div><div class="toast"></div><div class="hint"></div>
-    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player A.<br>Tap BISCUIT when you find it!</p><button>Start!</button></div></div></div>
+    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player 1.<br>Tap the boy in the red shirt when you find him!</p><button>Start!</button></div></div></div>
    <div class="ctrl">
     <button class="cbtn L">Turn left</button>
     <button class="cbtn G">Go straight</button>
@@ -522,6 +532,7 @@ function makeExplorer(root){
   g.imageSmoothingEnabled=false;
   const P=(r,gg,b)=>(255<<24)|(b<<16)|(gg<<8)|r;
   const api={send:()=>{}};
+  let hard=false,running=false,deadline=0,lost=false,lastTl=-1;
   let cx,cy,d,moves,px,py,tx,ty,ang,angT,busy=false,pet=null,petRect=null,score=0,player=1,toastT,petId=0,colPid=0;
   const snd=o=>api.send(Object.assign({x:cx,y:cy,d,moves},o,{pid:petId,col:colPid}));
   wireHome($('.home',root));
@@ -534,8 +545,17 @@ function makeExplorer(root){
   const overlay=(h,p,b)=>{$('h2',ov).textContent=h;$('p',ov).innerHTML=p;$('button',ov).textContent=b;ov.classList.remove('hidden')};
 
   api.onConnected=()=>snd({t:'hello'});
-  api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score}};
-  $('button',ov).onclick=()=>{ov.classList.add('hidden');beep(520,.1);snd({t:'pos',x:cx,y:cy,d,moves})};
+  api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score;
+    hard=!!m.hard;$('.tm',root).style.display=hard?'':'none';if(hard&&!running&&!lost&&lastTl<0)$('.tl',root).textContent=HARD_SECS;
+    if(hard&&!running&&!lost&&ov.classList.contains('hidden'))startTimer()}};
+  function startTimer(){if(!hard)return;running=true;lastTl=-1;deadline=performance.now()+HARD_SECS*1000}
+  setInterval(()=>{
+    if(!running)return;
+    const tl=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+    if(tl!==lastTl){lastTl=tl;$('.tl',root).textContent=tl;$('.tm',root).style.color=tl<=10?'#ff8fa3':'';snd({t:'timer',tl})}
+    if(tl<=0){running=false;lost=true;snd({t:'timer',tl:0,lose:1});beep(200,.35);overlay('YOU LOSE.','Try again.','Try again')}
+  },200);
+  $('button',ov).onclick=()=>{ov.classList.add('hidden');beep(520,.1);if(lost){lost=false;reset()}startTimer();snd({t:'pos',x:cx,y:cy,d,moves})};
 
   function act(a){
     if(busy||!ov.classList.contains('hidden'))return;busy=true;
@@ -551,10 +571,10 @@ function makeExplorer(root){
     if(k==='ArrowLeft'||k==='a')act('L');else if(k==='ArrowRight'||k==='d')act('R');else if(k==='ArrowUp'||k==='w')act('G')});
 
   function collect(){
-    if(!pet)return;colPid=petId;pet=null;score++;$('.sc',root).textContent=score;
+    if(!pet)return;running=false;colPid=petId;pet=null;score++;$('.sc',root).textContent=score;
     woof();setTimeout(()=>{beep(988,.1);setTimeout(()=>beep(1319,.25),100)},520);
     snd({t:'collect'});
-    overlay('🎉 You found Biscuit!','Great listening and great directions!',"Let's go again!");
+    overlay('🎉 You found him!','Great listening and great directions!',"Let's go again!");
   }
   cv.addEventListener('pointerdown',e=>{
     if(!petRect||!petRect.near)return;
@@ -665,7 +685,7 @@ function makeExplorer(root){
           }
         }
       }
-      if(petRect&&petRect.near)hint.textContent='👆 Tap BISCUIT!';
+      if(petRect&&petRect.near)hint.textContent='👆 Tap the boy!';
     }
     requestAnimationFrame(frame);
   }
@@ -694,8 +714,8 @@ $('#btnMap').onclick=()=>{
   const toOwner=m=>link.send(Object.assign({},m,{to:gate.owner}),gate.via);
   app.send=m=>{if(gate.owner)toOwner(m)};
   const refresh=()=>{
-    if(gate.owner)app.setStatus('Explorer connected ✅',true);
-    else if(link.upCount()>0)app.setStatus('Waiting for Explorer…',false);
+    if(gate.owner)app.setStatus('Seeker connected ✅',true);
+    else if(link.upCount()>0)app.setStatus('Waiting for Seeker…',false);
     else if(Date.now()-t0<12000)app.setStatus('Starting…',false);
     else app.setStatus('Problem: cannot reach the connection servers ('+link.upCount()+'/'+BROKERS.length+')',false)};
   link=makeLink(code,'map',(m,via)=>{
@@ -705,6 +725,7 @@ $('#btnMap').onclick=()=>{
     if(r==='ignore')return;
     if(r==='left'||r==='new')refresh();
     if(r==='left')return;
+    if(m.t==='timer')app.onMsg({t:'timer',tl:m.tl,lose:m.lose});
     if(m.x!==undefined)app.onMsg({t:'pos',x:m.x,y:m.y,d:m.d,moves:m.moves});
     if(m.col&&m.col===app.petId())app.onMsg({t:'collect'});
     else if(m.pid!==app.petId())app.onMsg({t:'hello'});          // (re)send Biscuit's hiding place
@@ -713,6 +734,9 @@ $('#btnMap').onclick=()=>{
   refresh();
 };
 
+const setMode=h=>{HARD=h;$('#mHard').classList.toggle('on',h);$('#mEasy').classList.toggle('on',!h)};
+$('#mEasy').onclick=()=>setMode(false);$('#mHard').onclick=()=>setMode(true);
+document.querySelector('.hs').textContent=HARD_SECS;
 $('#btnExp').onclick=()=>{
   show('screenJoin');
   $('#codeIn').value='';
@@ -737,7 +761,7 @@ $('#btnGo').onclick=()=>{
   const link=joinLink=makeLink(code,'exp',(m,via)=>{
     if(dead||!m||m.to!==sid)return;
     if(m.t==='busy'){
-      if(!app)fail('This room is already taken by another Explorer. Check the code.');
+      if(!app)fail('This room is already taken by another Seeker. Check the code.');
       else{stop();alert('Another device took this room. Go Home and join again.');location.reload()}
       return}
     lastHeard=Date.now();link.chosen=via;
