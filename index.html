@@ -106,7 +106,7 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 <div id="home" class="screen">
   <p class="sub" style="font-size:clamp(22px,5vw,40px);color:var(--gold);margin:0">Let's play</p>
   <h1 style="font-size:clamp(34px,10vw,84px);text-transform:none">🙈 HIDE and SEEK!</h1>
-  <div class="modes"><button class="mode on" id="mEasy">EASY<small>no time limit</small></button><button class="mode" id="mHard">HARD<small>⏱ <span class="hs">45</span> seconds</small></button></div>
+  <div class="modes"><button class="mode on" id="mEasy">EASY<small>no time limit</small></button><button class="mode" id="mHard">HARD<small>⏱ <span class="hs">35</span> seconds</small></button></div>
   <div class="sheet" id="sheet"></div>
   <button class="big b" id="btnMap">🗺️ PLAYER A : MAP</button>
   <button class="big a" id="btnExp">👹 PLAYER B : SEEKER <small style="display:block;font-size:.55em;opacity:.85">(おに)</small></button>
@@ -151,7 +151,7 @@ const BROKERS=[
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081',
   'wss://broker.connectmq.com:8084/mqtt'];
-const HARD_SECS=45;   // time limit in HARD mode
+const HARD_SECS=35;   // time limit in HARD mode
 let HARD=false;
 const TOPIC='hideseek-26/';
 const CODE_LEN=6;
