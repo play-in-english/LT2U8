@@ -52,7 +52,7 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 
 .sheet{display:flex;gap:22px;align-items:flex-end;justify-content:center}
 .sheet div{text-align:center;font-size:14px;color:var(--gold);text-transform:uppercase}
-.sheet canvas{display:block;width:80px;height:110px;image-rendering:pixelated;margin:0 auto 4px}
+.sheet canvas.onihead{display:block;width:min(34vw,16vh,150px);height:auto;image-rendering:pixelated;margin:0 auto;animation:oniBob 1.2s steps(2,end) infinite}canvas.onihead.kidf{width:min(18vw,9vh,80px)}.sheet{gap:28px}@keyframes oniBob{50%{transform:translateY(-6px)}}
 .app{display:flex;flex-direction:column;height:100%;min-height:0}
 .bar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--plum);border-bottom:4px solid #000;flex-wrap:wrap}
 .chip{background:#000;border:2px solid #ffffff30;border-radius:4px;padding:4px 10px;font-size:15px;white-space:nowrap;text-transform:uppercase}
@@ -108,10 +108,10 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
   <h1 style="font-size:clamp(34px,10vw,84px);text-transform:none">🙈 HIDE and SEEK!</h1>
   <div class="modes"><button class="mode on" id="mEasy">EASY<small>no time limit</small></button><button class="mode" id="mHard">HARD<small>⏱ <span class="hs">45</span> seconds</small></button></div>
   <div class="sheet" id="sheet"></div>
-  <button class="big b" id="btnMap">🗺️ PLAYER 1: MAP</button>
-  <button class="big a" id="btnExp">👀 PLAYER 2: SEEKER <small style="display:block;font-size:.55em;opacity:.85">(おに)</small></button>
+  <button class="big b" id="btnMap">🗺️ PLAYER A : MAP</button>
+  <button class="big a" id="btnExp">👹 PLAYER B : SEEKER <small style="display:block;font-size:.55em;opacity:.85">(おに)</small></button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
-  <p class="note">Each group: Player 1 opens the MAP, picks EASY or HARD and shows a 6-digit code. Player 2 opens SEEKER and types that code.</p>
+  <p class="note">Each group: Player A opens the MAP, picks EASY or HARD and shows a 6-digit code. Player B (the SEEKER, おに) types that code and looks for the kids.</p>
 </div>
 
 <div id="screenJoin" class="screen hidden">
@@ -312,23 +312,51 @@ const DOG=[0,1].map(f=>mkCanvas(16,16,R=>{   // boy in a RED shirt (the hider)
   if(f)sh.push([SK,12,4,2,2],[RD,12,6,2,4]);else sh.push([RD,12,9,2,3],[SK,12,12,2,1]);
   for(const q of sh)R(O,q[1]-1,q[2]-1,q[3]+2,q[4]+2);
   for(const q of sh)R(q[0],q[1],q[2],q[3],q[4]);}));
-const KIDVIEWS=(()=>{
-  const GR='#38b764',DG='#257179',RD='#b13e53',SK='#ffcc99',HR='#6b3f1f',YL='#ffcd75',BR='#a05b2c',DB='#6b3f1f',PT='#3b5dc9',SH='#5d275d',K='#111',PK='#e06a6a',O='#1d1b2f';
+const KIDVIEWS=(()=>{   // the ONI (seeker): red skin, black curly hair, yellow horns, tiger-stripe loincloth, club
+  const RD='#e63946',DR='#a8283a',HK='#1d1b2f',YL='#ffd23f',Y2='#d9a000',W='#fff',K='#111',BR='#ffc928',BD='#d9920a',O='#1d1b2f';
   const make=shapes=>mkCanvas(16,22,R=>{
     for(const s of shapes)R(O,s[1]-1,s[2]-1,s[3]+2,s[4]+2);
     for(const s of shapes)R(s[0],s[1],s[2],s[3],s[4])});
-  const legsFB=f=>f?[[PT,5,15,3,3],[SH,5,18,3,2],[PT,8,15,3,4],[SH,8,19,3,2]]:[[PT,5,15,3,4],[SH,5,19,3,2],[PT,8,15,3,3],[SH,8,18,3,2]];
-  const legsS=f=>f?[[PT,5,15,3,4],[SH,5,19,4,2],[PT,9,15,3,3],[SH,9,18,4,2]]:[[PT,6,15,3,3],[SH,6,18,4,2],[PT,8,15,3,4],[SH,8,19,4,2]];
-  const front=f=>make([[GR,4,1,8,3],[RD,11,0,2,3],[DG,2,4,12,1],[SK,4,5,8,5],[HR,4,5,1,2],[HR,11,5,1,2],[K,6,7,1,2],[K,9,7,1,2],[PK,7,9,2,1],
-    [YL,4,10,8,5],[YL,2,10,2,4],[YL,12,10,2,4],[SK,2,14,2,1],[SK,12,14,2,1],[BR,5,10,1,5],[BR,10,10,1,5],[DB,4,14,8,1],...legsFB(f)]);
-  const back=f=>make([[GR,4,1,8,3],[RD,4,0,2,3],[DG,2,4,12,1],[HR,4,5,8,5],
-    [YL,2,10,2,4],[YL,12,10,2,4],[SK,2,14,2,1],[SK,12,14,2,1],[YL,4,10,8,5],[BR,4,10,8,6],[DB,4,10,8,2],['#d9a066',6,13,4,2],...legsFB(f)]);
-  const side=f=>make([[GR,4,1,8,3],[RD,3,0,2,3],[DG,4,4,10,1],[SK,5,5,7,5],[HR,4,5,3,5],[K,10,7,1,2],['#e0a070',12,8,1,2],[PK,10,9,2,1],
-    [BR,2,10,4,6],[DB,2,10,4,1],[YL,5,10,6,5],['#e0a458',7,11,3,3],[SK,7,14,3,1],[DB,5,14,6,1],...legsS(f)]);
+  const cloth=[[YL,4,15,8,3],[K,5,15,1,3],[K,8,15,1,3],[K,11,15,1,3]];
+  const legs=f=>f?[[RD,5,18,3,3],[K,5,21,3,1],[RD,8,18,3,2],[K,8,20,3,1]]:[[RD,5,18,3,2],[K,5,20,3,1],[RD,8,18,3,3],[K,8,21,3,1]];
+  const front=f=>make([[YL,3,0,3,3],[Y2,3,1,3,1],[YL,10,0,3,3],[Y2,10,1,3,1],[HK,3,2,10,3],[HK,2,3,1,3],[HK,13,3,1,3],[RD,4,5,8,6],[RD,2,7,2,2],[RD,12,7,2,2],
+    [K,5,6,3,1],[K,9,6,3,1],[W,5,7,2,2],[W,9,7,2,2],[K,6,8,1,1],[K,9,8,1,1],[DR,7,8,2,2],[K,6,10,4,1],[W,5,10,1,1],[W,10,10,1,1],
+    [RD,4,11,8,4],[RD,2,11,2,4],[RD,12,11,2,4],cloth[0],cloth[1],cloth[2],cloth[3],[BR,13,6,2,7],[BD,13,6,2,1],['#fffbe0',12,7,1,1],['#fffbe0',12,10,1,1],['#fffbe0',15,8,1,1],['#fffbe0',15,11,1,1],...legs(f)]);
+  const back=f=>make([[YL,3,0,3,3],[Y2,3,1,3,1],[YL,10,0,3,3],[Y2,10,1,3,1],[HK,3,2,10,9],[HK,2,3,1,5],[HK,13,3,1,5],[RD,2,7,2,2],[RD,12,7,2,2],
+    [RD,4,11,8,4],[RD,2,11,2,4],[RD,12,11,2,4],...cloth,...legs(f)]);
+  const side=f=>make([[YL,6,0,3,3],[Y2,6,1,3,1],[HK,4,2,8,3],[HK,4,4,4,5],[RD,6,5,7,6],[K,9,6,4,1],[W,10,7,2,2],[K,11,8,1,1],[DR,12,8,2,2],[K,10,10,3,1],[W,11,10,1,1],
+    [RD,5,11,6,4],[RD,6,11,3,4],[BR,10,8,2,6],[BD,10,8,2,1],['#fffbe0',9,9,1,1],['#fffbe0',12,10,1,1],['#fffbe0',9,12,1,1],...cloth.map(c=>[c[0],c[1]+1,c[2],c[3]-2,c[4]]),
+    f?[RD,5,18,3,3]:[RD,6,18,3,2],f?[RD,8,18,3,2]:[RD,8,18,3,3],[K,5,21,6,1]]);
   const flip=c=>mkCanvas(16,22,(R,x)=>{x.translate(16,0);x.scale(-1,1);x.drawImage(c,0,0)});
   const v={front:[front(0),front(1)],back:[back(0),back(1)],side:[side(0),side(1)]};
   v.sideL=[flip(v.side[0]),flip(v.side[1])];
   return v;})();
+/* big retro SETSUBUN oni head for the home page */
+const ONI_HEAD=mkCanvas(32,30,R=>{
+  const RD='#e63946',DR='#a8283a',HK='#4a4880',YL='#ffd23f',Y2='#d9a000',W='#fff',K='#111';
+  const S=[[YL,5,1,4,6],[Y2,5,3,4,1],[YL,6,0,3,1],[YL,23,1,4,6],[Y2,23,3,4,1],[YL,23,0,3,1],
+   [HK,6,5,20,7],[HK,4,7,3,8],[HK,25,7,3,8],[HK,8,3,5,3],[HK,19,3,5,3],[HK,13,2,6,4],[HK,10,4,12,2],
+   [RD,6,12,20,12],[RD,8,10,16,16],[RD,9,25,14,2],[HK,7,10,18,2],[HK,7,12,3,2],[HK,22,12,3,2],
+   [RD,3,14,3,6],[RD,26,14,3,6],[DR,4,16,1,3],[DR,27,16,1,3],
+   [K,9,13,2,1],[K,11,14,2,1],[K,13,15,2,1],[K,9,14,2,1],[K,11,15,2,1],[K,21,13,2,1],[K,19,14,2,1],[K,17,15,2,1],[K,21,14,2,1],[K,19,15,2,1],
+   [K,10,16,4,1],[W,10,17,4,3],[K,12,17,2,2],[K,18,16,4,1],[W,18,17,4,3],[K,18,17,2,2],
+   [DR,14,18,4,1],[DR,13,19,6,4],[DR,14,23,4,1],
+   [K,11,25,10,1],[K,10,26,1,1],[K,21,26,1,1],[YL,9,24,2,2],[YL,21,24,2,2]];
+  for(const q of S)R(q[0],q[1],q[2],q[3],q[4]);});
+/* home page: the oni (unchanged head) now holds a spiked club (kanabo); next to him the KID */
+const ONI_HOME=mkCanvas(46,34,(R,x)=>{
+  x.drawImage(ONI_HEAD,12,0);
+  const RD='#e63946',DR='#a8283a',CL='#ffc928',CD='#d9920a',SP='#fffbe0',O='#1d1b2f';
+  R(RD,18,27,22,7);R(DR,18,27,22,1);                       // shoulders / chest
+  for(let i=0;i<27;i++){const cx=4+Math.floor(i*.22),w=3+Math.floor(i/6);R(CL,cx,3+i,w,1);R(CD,cx+w-1,3+i,1,1)}   // club (thin at the bottom, fat at the top)
+  for(const[sy,side]of[[6,0],[10,1],[14,0],[18,1],[22,0]]){const cx=4+Math.floor((sy-3)*.22),w=3+Math.floor((sy-3)/6);
+    if(side)R(SP,cx+w,sy,2,1),R(SP,cx+w+1,sy-1,1,1);else R(SP,cx-2,sy,2,1),R(SP,cx-2,sy-1,1,1)}
+  R(SP,3,1,3,2);R(SP,6,1,1,1);
+  R(O,3,26,10,7);R(RD,4,27,8,5);R(RD,11,28,8,3);R(DR,4,31,8,1)});   // fist gripping the club + arm
+const kidCrop=n=>mkCanvas(16,14,(R,x)=>{x.drawImage(DOG[n],0,0)});
+const KID_FACE=kidCrop(0);
+const KID_URL=(()=>{const c=document.createElement('canvas');c.width=16;c.height=14;c.getContext('2d').drawImage(KID_FACE,0,0);return c.toDataURL()})();
+const KID_IMG=`<img src="${KID_URL}" alt="kid" style="width:26px;height:23px;image-rendering:pixelated;vertical-align:-5px">`;
 const loadImg=s=>{if(!s)return null;const i=new Image();i.src=s;return i};
 const customPet=loadImg(PET_IMG);
 const customKid={front:loadImg(PLAYER_IMGS.front),side:loadImg(PLAYER_IMGS.side),back:loadImg(PLAYER_IMGS.back)};
@@ -414,23 +442,23 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Seeker…':'さがすこを まっています…','Seeker connected ✅':'さがすこが つながったよ！',
-  'Seeker disconnected. Waiting…':'さがすこが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Seeker…':'おにを まっています…','Seeker connected ✅':'おにが つながったよ！',
+  'Seeker disconnected. Waiting…':'おにが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)
    ===================================================================== */
 function makeMap(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">${bi('プレイヤー1・ちず','🗺️ Player 1 · Map')}</div>
+   <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">⭐ <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
+    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">${KID_IMG} <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
    <div class="stage"><canvas></canvas><div class="crt"></div></div>
-   <div class="foot"><div class="tip">${bi('ちずを見て あんないしよう！','Guide the SEEKER (yellow shirt) to the boy in the red shirt!')}</div>
+   <div class="foot"><div class="tip">${bi('ちずを見て、おにを あんないしよう！','Guide the SEEKER (おに) to find the kid!')}</div>
     <span class="pill">Turn left</span><span class="pill">Go straight</span><span class="pill">Turn right</span>
-    <button class="btn small skip">${bi('隠れている人を べつの ばしょに かくす','🔀 Hide the boy somewhere new')}</button></div></div>`;
+    <button class="btn small skip">${bi('こどもを べつの ばしょに かくす','🔀 Hide the kid somewhere new')}</button></div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root);
   const api={send:()=>{}};
   let pet=null,lastSpot=null,score=0,popT=0,parts=[],petSeq=0;
@@ -450,7 +478,7 @@ function makeMap(root){
   function pickPet(){
     const r=nextSpot();
     lastSpot=r;pet={x:r.gx,y:r.gy,room:r,id:++petSeq};popT=performance.now();
-    $('.goal',root).innerHTML=bi(`隠れている人：<b>${r.emoji}${r.ja}</b>`,`🔴 The boy in the red shirt is hiding in the <b>${r.emoji} ${r.name}</b>!`);
+    $('.goal',root).innerHTML=bi(`こども：<b>${r.emoji}${r.ja}</b>`,`🧒 The kid is hiding in the <b>${r.emoji} ${r.name}</b>!`);
     beep(660,.12);setTimeout(()=>beep(880,.16),110);
   }
   const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,score,newPlayer:np,hard:HARD?1:0});
@@ -519,10 +547,10 @@ function makeMap(root){
    ===================================================================== */
 function makeExplorer(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">👀 Player 2 · Seeker</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">⭐ <b class="sc">0</b></div></div>
+   <div class="bar"><div class="chip">👹 Player B · Seeker (おに)</div><button class="btn small home"></button><div class="grow"></div>
+    <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">${KID_IMG} <b class="sc">0</b></div></div>
    <div class="stage"><canvas width="192" height="120"></canvas><div class="crt"></div><div class="toast"></div><div class="hint"></div>
-    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player 1.<br>Tap the boy in the red shirt when you find him!</p><button>Start!</button></div></div></div>
+    <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player A.<br>Tap the kid when you find them!</p><button>Start!</button></div></div></div>
    <div class="ctrl">
     <button class="cbtn L">Turn left</button>
     <button class="cbtn G">Go straight</button>
@@ -542,7 +570,7 @@ function makeExplorer(root){
   reset();
   const say=s=>{toast.textContent=s;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),1100)};
   api.say=say;api.ping=()=>snd({t:'ping'});
-  const overlay=(h,p,b)=>{$('h2',ov).textContent=h;$('p',ov).innerHTML=p;$('button',ov).textContent=b;ov.classList.remove('hidden')};
+  const overlay=(h,p,b)=>{$('h2',ov).innerHTML=h;$('p',ov).innerHTML=p;$('button',ov).textContent=b;ov.classList.remove('hidden')};
 
   api.onConnected=()=>snd({t:'hello'});
   api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score;
@@ -574,7 +602,7 @@ function makeExplorer(root){
     if(!pet)return;running=false;colPid=petId;pet=null;score++;$('.sc',root).textContent=score;
     woof();setTimeout(()=>{beep(988,.1);setTimeout(()=>beep(1319,.25),100)},520);
     snd({t:'collect'});
-    overlay('🎉 You found him!','Great listening and great directions!',"Let's go again!");
+    overlay('🎉 <span class="jp" style="color:#ffcd75">みつけた！</span><span class="en">You found the kid!</span>','Great listening and great directions!',"Let's go again!");
   }
   cv.addEventListener('pointerdown',e=>{
     if(!petRect||!petRect.near)return;
@@ -670,7 +698,7 @@ function makeExplorer(root){
         if(!vis&&run>=0){g.drawImage(pl,(run-left)/pw*PW,0,(c-run)/pw*PW,PH,run,top,c-run,ph);run=-1}}}
      g.imageSmoothingEnabled=false;}
 
-    petRect=null;hint.textContent='';
+    petRect=null;let hintOn=false;
     if(pet){
       const sx=pet.x+.5-px,sy=pet.y+.5-py,dist=Math.hypot(sx,sy),sp=okImg(customPet)?customPet:DOG[Math.floor(now/320)%2];
       if(dist<.6){const sz=H*.55;g.drawImage(sp,Math.round(W/2-sz/2),Math.round(H-sz),Math.round(sz),Math.round(sz));petRect={x:W/2-sz/2,y:H-sz,w:sz,h:sz,near:true}}
@@ -685,8 +713,9 @@ function makeExplorer(root){
           }
         }
       }
-      if(petRect&&petRect.near)hint.textContent='👆 Tap the boy!';
+      if(petRect&&petRect.near)hintOn=true;
     }
+    if(hintOn!==hint._on){hint._on=hintOn;hint.innerHTML=hintOn?bi('こどもを タップして つかまえよう！','👆 CATCH (TAP) THE KID!'):''}
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -697,10 +726,9 @@ function makeExplorer(root){
    WIRING: screens + connection by room code
    ===================================================================== */
 const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)};
-for(const[label,key]of[['Front','front'],['Side','side'],['Back','back']]){
-  const box=document.createElement('div'),c=document.createElement('canvas');c.width=16;c.height=22;
-  const sp=kidFor({front:2,side:1,back:0}[key],0);c.getContext('2d').drawImage(sp,0,0,16,22);
-  box.appendChild(c);box.appendChild(document.createTextNode(label));$('#sheet').appendChild(box);}
+{const sh=$('#sheet');sh.style.alignItems='flex-end';
+  const mk=(c,cls,ja,en)=>{const d=document.createElement('div');c.className='onihead '+cls;d.appendChild(c);const t=document.createElement('div');t.innerHTML=ja+'<br>'+en;t.style.cssText='margin-top:6px;line-height:1.3';d.appendChild(t);sh.appendChild(d)};
+  mk(ONI_HOME,'oni1','おに','SEEKER');mk(KID_FACE,'kidf','こども','KID');}
 $('#joinBack').onclick=()=>show('home');
 
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
