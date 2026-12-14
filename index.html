@@ -99,19 +99,46 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .demo>div{border:4px solid var(--gold);overflow:hidden;min-height:0;background:#000}
 @media(max-width:900px){.demo{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
 .backbtn{position:fixed;right:10px;bottom:10px;z-index:9}
+
+/* ===== Fit every screen to the device, no scrolling ===== */
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+.screen{height:100vh;height:100dvh;width:100%;overflow:hidden}
+
+/* Home + Join screens: sizes follow the screen HEIGHT as well as width */
+#home,#screenJoin{justify-content:center;padding:min(2vh,14px) 14px;gap:min(1.6vh,14px)}
+#home h1{font-size:min(10vw,9vh,84px)!important;line-height:1.05}
+#home .sub{font-size:min(5vw,4vh,40px)!important}
+#screenJoin h1{font-size:min(8vw,8vh,56px)!important}
+#codeIn{font-size:min(14vw,9vh,56px)}
+.modes{margin:0;gap:min(2vw,12px)}
+.mode{font-size:min(4.5vw,3.6vh,28px);padding:min(1.2vh,10px) min(4vw,22px)}
+.sheet{gap:min(5vw,28px)}
+.sheet canvas.onihead{width:min(30vw,13vh,150px)}
+.sheet canvas.onihead.kidf{width:min(16vw,7vh,80px)}
+.sheet div{font-size:min(3.2vw,1.9vh,14px)}
+.big{font-size:min(5vw,3.4vh,28px);padding:min(1.8vh,16px) 20px;box-shadow:0 min(.9vh,8px) 0 #000}
+.big:active{transform:translateY(min(.7vh,6px))}
+.big.c{font-size:min(4vw,2.4vh,16px);padding:min(1.1vh,10px) 18px}
+
+/* Game screens: controls shrink on short (landscape) screens */
+.cbtn{min-height:clamp(56px,13vh,92px);padding:4px}
+.cbtn i{font-size:clamp(22px,5vh,46px)}
+.bar{padding:min(1vh,8px) 10px}
+.foot{padding:min(1vh,8px)}
+</style>
 </style>
 </head>
 <body>
 
 <div id="home" class="screen">
   <p class="sub" style="font-size:clamp(22px,5vw,40px);color:var(--gold);margin:0">Let's play</p>
-  <h1 style="font-size:clamp(34px,10vw,84px);text-transform:none">🙈 HIDE and SEEK!</h1>
+  <h1 style="font-size:clamp(34px,10vw,84px);text-transform:none">HIDE and SEEK!</h1>
   <div class="modes"><button class="mode on" id="mEasy">EASY<small>no time limit</small></button><button class="mode" id="mHard">HARD<small>⏱ <span class="hs">35</span> seconds</small></button></div>
   <div class="sheet" id="sheet"></div>
   <button class="big b" id="btnMap">🗺️ PLAYER A : MAP</button>
   <button class="big a" id="btnExp">👹 PLAYER B : SEEKER <small style="display:block;font-size:.55em;opacity:.85">(おに)</small></button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
-  <p class="note">Each group: Player A opens the MAP, picks EASY or HARD and shows a 6-digit code. Player B (the SEEKER, おに) types that code and looks for the kids.</p>
+
 </div>
 
 <div id="screenJoin" class="screen hidden">
