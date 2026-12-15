@@ -68,6 +68,8 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;justify-content:center;padding:8px;background:var(--plum);border-top:4px solid #000}
 .btn.small{background:var(--blue);color:#fff;border:3px solid #000;border-radius:6px;padding:8px 14px;font-size:15px;box-shadow:0 4px 0 #000;text-transform:uppercase}
 .btn.small:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn.small:disabled{opacity:.6}
+.modebtn{background:#b13e53!important}
 
 .jp{display:block;font-family:'DotGothic16','Fredoka One',sans-serif;font-size:.84em;letter-spacing:1px;line-height:1.25;color:var(--gold);text-transform:none}
 .en{display:block;line-height:1.15}
@@ -472,6 +474,55 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
 const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Seeker…':'おにを まっています…','Seeker connected ✅':'おにが つながったよ！',
   'Seeker disconnected. Waiting…':'おにが みちに まよっちゃったみたい…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
+
+/* =====================================================================
+   SWITCH EASY <-> HARD from either screen. The OTHER screen must say YES.
+   ===================================================================== */
+function stageToast(stage,html){
+  let t=$('.mtoast',stage);
+  if(!t){t=document.createElement('div');t.className='mtoast';
+    t.style.cssText='position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000;color:#ffcd75;padding:6px 16px;border:3px solid #ffcd75;font-size:clamp(16px,3vw,22px);z-index:9;text-align:center;max-width:94%;pointer-events:none;transition:opacity .2s';
+    stage.appendChild(t)}
+  t.innerHTML=html;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2600)}
+function modeUI(root,stage,o){   // o={me,meJa,other,otherJa,get,send,apply}
+  const btn=$('.modebtn',root),chip=$('.mchip',root),seen=new Set();let pending=null,pt;
+  const paint=()=>{const h=o.get();
+    chip.innerHTML=h?'🔥 <b>HARD</b>':'😌 <b>EASY</b>';
+    btn.innerHTML=pending?bi('へんじを まっています…','⏳ Waiting for '+o.other+'…'):(h?bi('かんたんに かえる','😌 Switch to EASY'):bi('むずかしいに かえる','🔥 Switch to HARD'));
+    btn.disabled=!!pending};
+  const closeAsk=()=>{const d=$('.modeask',stage);if(d)d.remove()};
+  const sendMany=m=>{o.send(m);setTimeout(()=>o.send(m),500);setTimeout(()=>o.send(m),1300)};
+  btn.onclick=()=>{
+    if(pending)return;
+    const to=!o.get(),rid=o.me[o.me.length-1]+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    pending={rid,to};paint();sendMany({t:'modeReq',rid,to:to?1:0});
+    clearTimeout(pt);pt=setTimeout(()=>{if(pending){pending=null;paint();stageToast(stage,bi(o.otherJa+'から へんじが ないよ','No answer from '+o.other))}},20000)};
+  function ask(m){
+    if(seen.has(m.rid))return;seen.add(m.rid);
+    const to=!!m.to;
+    if(to===o.get()){sendMany({t:'modeRes',rid:m.rid,ok:1,to:m.to});return}      // already in that mode
+    closeAsk();
+    const d=document.createElement('div');d.className='modeask';
+    d.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,10,22,.92);z-index:20;padding:16px';
+    d.innerHTML=`<div class="card pop"><h2>${to?'🔥 HARD MODE?':'😌 EASY MODE?'}<span class="jp" style="color:#ffcd75">${to?'むずかしいモード？':'かんたんモード？'}</span></h2>
+      <p><b>${o.other}</b> wants to switch to <b>${to?'HARD':'EASY'}</b> mode.<br>${to?'HARD = only '+HARD_SECS+' seconds to find the kid!':'EASY = no time limit.'}
+      <span class="jp" style="color:#ffcd75">${o.otherJa}が ${to?'むずかしい':'かんたん'}モードに したいって。いいかな？</span></p>
+      <button class="yes" style="margin:0 6px">YES<span class="jp" style="color:#073b1f;font-size:.55em">いいよ</span></button>
+      <button class="no" style="margin:0 6px;background:#ef476f;color:#fff">NO<span class="jp" style="color:#fff;font-size:.55em">だめ</span></button></div>`;
+    stage.appendChild(d);beep(660,.1);
+    $('.yes',d).onclick=()=>{closeAsk();o.apply(to);sendMany({t:'modeRes',rid:m.rid,ok:1,to:m.to});paint()};
+    $('.no',d).onclick=()=>{closeAsk();sendMany({t:'modeRes',rid:m.rid,ok:0,to:m.to});paint()};
+  }
+  function res(m){
+    if(!pending||m.rid!==pending.rid)return;
+    pending=null;clearTimeout(pt);
+    if(m.ok){o.apply(!!m.to);stageToast(stage,bi(!!m.to?'むずかしいモードに なったよ！':'かんたんモードに なったよ！',(!!m.to?'🔥 HARD':'😌 EASY')+' mode on!'))}
+    else stageToast(stage,bi(o.otherJa+'が「だめ」って','❌ '+o.other+' said NO'));
+    paint()}
+  paint();
+  return{paint,ask,res,closeAsk,busy:()=>!!$('.modeask',stage)};
+}
+
 /* =====================================================================
    MAP VIEW  (Player A)
    ===================================================================== */
@@ -479,7 +530,7 @@ function makeMap(root){
   root.innerHTML=`<div class="app">
    <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
-    <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
+    <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="chip mchip"></div><button class="btn small modebtn"></button><div class="grow"></div>
     <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">${KID_IMG} <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
    <div class="stage"><canvas></canvas><div class="crt"></div></div>
@@ -505,7 +556,7 @@ function makeMap(root){
   function pickPet(){
     const r=nextSpot();
     lastSpot=r;pet={x:r.gx,y:r.gy,room:r,id:++petSeq};popT=performance.now();
-    $('.goal',root).innerHTML=bi(`こども：<b>${r.emoji}${r.ja}</b>`,`🧒 The kid is hiding in the <b>${r.emoji} ${r.name}</b>!`);
+    $('.goal',root).innerHTML=bi(`こども：<b>${r.ja}</b>`,`🧒 The kid is hiding in the <b>${r.emoji} ${r.name}</b>!`);
     beep(660,.12);setTimeout(()=>beep(880,.16),110);
   }
   const sendPet=np=>api.send({t:'gold',x:pet.x,y:pet.y,pid:pet.id,score,newPlayer:np,hard:HARD?1:0});
@@ -517,8 +568,12 @@ function makeMap(root){
     else if(m.t==='timer'){
       const tm=$('.tm',root);tm.style.display=HARD?'':'none';$('.tl',root).textContent=m.tl;tm.style.color=m.tl<=10?'#ff8fa3':'';
       let lb=$('.lose',stage);
-      if(m.lose&&!lb){lb=document.createElement('div');lb.className='lose';lb.style.cssText='position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(11,10,22,.88);color:#ff8fa3;font-size:clamp(34px,8vw,80px);text-align:center;z-index:5';lb.innerHTML='YOU LOSE.<div style="font-size:.5em;color:#f4e8c1">Try again.</div>';stage.appendChild(lb);beep(200,.3)}
+      if(m.lose&&!lb){lb=document.createElement('div');lb.className='lose';lb.style.cssText='position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(11,10,22,.88);color:#ff8fa3;font-size:clamp(34px,8vw,80px);text-align:center;z-index:5';lb.innerHTML='YOU LOSE.<div style="font-size:.5em;color:#f4e8c1;margin-bottom:14px">Same kid, same place — try again!</div><button class="retry" style="background:#38b764;color:#000;border:4px solid #000;border-radius:8px;padding:12px 28px;font-size:clamp(20px,4vw,30px);box-shadow:0 6px 0 #000;font-family:inherit;text-transform:uppercase;cursor:pointer">Try again<span class="jp" style="color:#073b1f;font-size:.55em">もういちど</span></button>';
+        const rb=$('.retry',lb);rb.onclick=()=>{api.send({t:'retry'});beep(520,.1);rb.style.opacity='.5';setTimeout(()=>rb.style.opacity='',1500)};
+        stage.appendChild(lb);beep(200,.3)}
       else if(!m.lose&&lb)lb.remove();}
+    else if(m.t==='modeReq')mode.ask(m);
+    else if(m.t==='modeRes')mode.res(m);
     else if(m.t==='pos'){pos=m;$('.mv',root).textContent=m.moves}
     else if(m.t==='collect'){
       for(let i=0;i<30;i++)parts.push({x:pet.x+.5,y:pet.y+.5,vx:(Math.random()-.5)*7,vy:-Math.random()*7-1,l:1,c:['#ffd23f','#fff','#ef476f','#73eff7'][i%4]});
@@ -526,6 +581,12 @@ function makeMap(root){
       pickPet();sendPet(true);}
   };
   $('.skip',root).onclick=()=>{pickPet();sendPet(false)};
+  function applyMode(h){                                         // EASY <-> HARD, no reconnecting needed
+    HARD=h;const tm=$('.tm',root);tm.style.display=h?'':'none';tm.style.color='';$('.tl',root).textContent=HARD_SECS;
+    const lb=$('.lose',stage);if(lb)lb.remove();
+    sendPet(false);setTimeout(()=>sendPet(false),600);setTimeout(()=>sendPet(false),1500);   // tell the Seeker (resent in case one is lost)
+    mode.paint()}
+  const mode=modeUI(root,stage,{me:'Player A',other:'Player B',otherJa:'プレイヤーB',get:()=>HARD,send:m=>api.send(m),apply:applyMode});
   wireHome($('.home',root));
   (()=>{const tm=$('.tm',root);if(HARD){tm.style.display='';$('.tl',root).textContent=HARD_SECS}})();
   pickPet();
@@ -574,7 +635,7 @@ function makeMap(root){
    ===================================================================== */
 function makeExplorer(root){
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">👹 Player B · Seeker (おに)</div><button class="btn small home"></button><div class="grow"></div>
+   <div class="bar"><div class="chip">👹 Player B · Seeker (おに)</div><button class="btn small home"></button><div class="chip mchip"></div><button class="btn small modebtn"></button><div class="grow"></div>
     <div class="chip tm" style="display:none">⏱ <b class="tl"></b></div><div class="chip">${KID_IMG} <b class="sc">0</b></div></div>
    <div class="stage"><canvas width="192" height="120"></canvas><div class="crt"></div><div class="toast"></div><div class="hint"></div>
     <div class="overlay"><div class="card"><h2>Ready?</h2><p>Listen to Player A.<br>Tap the kid when you find them!</p><button>Start!</button></div></div></div>
@@ -587,7 +648,7 @@ function makeExplorer(root){
   g.imageSmoothingEnabled=false;
   const P=(r,gg,b)=>(255<<24)|(b<<16)|(gg<<8)|r;
   const api={send:()=>{}};
-  let hard=false,running=false,deadline=0,lost=false,lastTl=-1;
+  let hard=false,running=false,deadline=0,lost=false,lastTl=-1,roundStart=null;
   let cx,cy,d,moves,px,py,tx,ty,ang,angT,busy=false,pet=null,petRect=null,score=0,player=1,toastT,petId=0,colPid=0;
   const snd=o=>api.send(Object.assign({x:cx,y:cy,d,moves},o,{pid:petId,col:colPid}));
   wireHome($('.home',root));
@@ -601,19 +662,35 @@ function makeExplorer(root){
 
   api.onConnected=()=>snd({t:'hello'});
   api.onMsg=m=>{if(m.t==='gold'){if(colPid&&m.pid===colPid)return;if(m.pid)petId=m.pid;if(colPid&&colPid!==petId)colPid=0;pet={x:m.x,y:m.y};score=m.score;$('.sc',root).textContent=score;
-    hard=!!m.hard;$('.tm',root).style.display=hard?'':'none';if(hard&&!running&&!lost&&lastTl<0)$('.tl',root).textContent=HARD_SECS;
-    if(hard&&!running&&!lost&&ov.classList.contains('hidden'))startTimer()}};
-  function startTimer(){if(!hard)return;running=true;lastTl=-1;deadline=performance.now()+HARD_SECS*1000}
+    if(hard!==!!m.hard)applyHard(!!m.hard);
+    $('.tm',root).style.display=hard?'':'none';if(hard&&!running&&!lost&&lastTl<0)$('.tl',root).textContent=HARD_SECS;
+    if(hard&&!running&&!lost&&ov.classList.contains('hidden'))startTimer()}
+    else if(m.t==='retry'&&lost)retryNow()
+    else if(m.t==='modeReq')mode.ask(m);
+    else if(m.t==='modeRes')mode.res(m)};
+  function applyHard(h){                                                      // EASY <-> HARD, no reconnecting needed
+    hard=h;$('.tm',root).style.display=h?'':'none';$('.tm',root).style.color='';
+    if(!h){running=false;lastTl=-1;if(lost){lost=false;ov.classList.add('hidden')}}
+    else{$('.tl',root).textContent=HARD_SECS;if(!running&&!lost&&ov.classList.contains('hidden')&&!mode.busy())startTimer()}
+    mode.paint()}            // the Map screen's "Try again" button
+  function markRound(){roundStart={x:cx,y:cy,d,moves}}                       // where the Seeker begins this round
+  function restoreRound(){                                                    // "Try again": same kid, same start spot
+    const r=roundStart||{x:START.x,y:START.y,d:START.d,moves:0};
+    cx=r.x;cy=r.y;d=r.d;moves=r.moves;px=tx=cx+.5;py=ty=cy+.5;ang=angT=d*Math.PI/2-Math.PI/2;busy=false;
+    snd({t:'pos',x:cx,y:cy,d,moves})}
+  function retryNow(){ov.classList.add('hidden');beep(520,.1);lost=false;restoreRound();startTimer(false);snd({t:'pos',x:cx,y:cy,d,moves})}
+  function startTimer(fresh){if(!hard)return;if(fresh!==false)markRound();running=true;lastTl=-1;deadline=performance.now()+HARD_SECS*1000}
   setInterval(()=>{
     if(!running)return;
     const tl=Math.max(0,Math.ceil((deadline-performance.now())/1000));
     if(tl!==lastTl){lastTl=tl;$('.tl',root).textContent=tl;$('.tm',root).style.color=tl<=10?'#ff8fa3':'';snd({t:'timer',tl})}
-    if(tl<=0){running=false;lost=true;snd({t:'timer',tl:0,lose:1});beep(200,.35);overlay('YOU LOSE.','Try again.','Try again')}
+    if(tl<=0){running=false;lost=true;snd({t:'timer',tl:0,lose:1});beep(200,.35);overlay('YOU LOSE.<span class="jp" style="color:#ffcd75">まけちゃった！</span>','Same kid, same spot. Try again!','Try again')}
   },200);
-  $('button',ov).onclick=()=>{ov.classList.add('hidden');beep(520,.1);if(lost){lost=false;reset()}startTimer();snd({t:'pos',x:cx,y:cy,d,moves})};
+  const mode=modeUI(root,$('.stage',root),{me:'Player B',other:'Player A',otherJa:'プレイヤーA',get:()=>hard,send:m=>snd(m),apply:applyHard});
+  $('button',ov).onclick=()=>{if(lost){retryNow();return}ov.classList.add('hidden');beep(520,.1);startTimer();snd({t:'pos',x:cx,y:cy,d,moves})};
 
   function act(a){
-    if(busy||!ov.classList.contains('hidden'))return;busy=true;
+    if(busy||!ov.classList.contains('hidden')||mode.busy())return;busy=true;
     if(a==='L'){d=(d+3)%4;angT-=Math.PI/2;beep(380,.07)}
     else if(a==='R'){d=(d+1)%4;angT+=Math.PI/2;beep(380,.07)}
     else{const nx=cx+DX[d],ny=cy+DY[d];
@@ -780,6 +857,7 @@ $('#btnMap').onclick=()=>{
     if(r==='ignore')return;
     if(r==='left'||r==='new')refresh();
     if(r==='left')return;
+    if(m.t==='modeReq'||m.t==='modeRes'){app.onMsg(m);return}
     if(m.t==='timer')app.onMsg({t:'timer',tl:m.tl,lose:m.lose});
     if(m.x!==undefined)app.onMsg({t:'pos',x:m.x,y:m.y,d:m.d,moves:m.moves});
     if(m.col&&m.col===app.petId())app.onMsg({t:'collect'});
